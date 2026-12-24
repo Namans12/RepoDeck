@@ -17,6 +17,7 @@ A board for keeping track of your repositories. Each repo is a card: mark it as 
 
 - **GitHub import.** Lists any account's public repos and adds the ones you pick in one go. No login needed.
 - **Private repos.** If you use [GitHub's `gh` tool](https://cli.github.com), tick **Include private** to import your own private repos too.
+- **More than one account.** Switch the board between all your GitHub accounts or just one.
 - **Favorites.** Liked repos move to the front, in the order you liked them.
 - **Live links.** A repo with a live site gets a second icon that opens it. Imports pick the link up from GitHub.
 - **Rename anything.** The pencil on each card changes its title and links.

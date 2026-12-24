@@ -594,6 +594,49 @@ test.describe("Projects UI", () => {
     await expect(page.locator("#add-project-modal")).toBeVisible();
   });
 
+  test("the account switch filters the board and is remembered", async ({ page }) => {
+    const repo = (id: string, owner: string, status: string) => ({
+      id,
+      title: id,
+      repoUrl: `https://github.com/${owner}/${id}`,
+      status,
+    });
+    await resetProjects([
+      repo("one", "First", "pending"),
+      repo("two", "first", "done"),
+      repo("three", "Second", "pending"),
+      repo("four", "Second", "pending"),
+    ]);
+    await page.goto("/");
+    const accounts = page.locator("#account-switch button");
+    await expect(accounts).toHaveText(["All", "First", "Second"]);
+    await expect(page.locator(".project-card")).toHaveCount(3);
+
+    await accounts.nth(1).click();
+    await expect(page.locator(".project-card h2")).toHaveText(["one"]);
+    await expect(page.locator("#project-count")).toHaveText("1 pending · 1 done");
+    await page.reload();
+    await expect(accounts.nth(1)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".project-card")).toHaveCount(1);
+
+    // Adding a repo from another account shows it straight away.
+    await openManualForm(page);
+    await page.locator("#quick-project-repo-input").fill("github.com/Third/five");
+    await page.getByRole("button", { name: "Save repo" }).click();
+    await expect(page.getByRole("heading", { name: "five" })).toBeVisible();
+    await expect(accounts.first()).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("a board with one account has no account switch", async ({ page }) => {
+    await resetProjects([
+      { id: "one", title: "one", repoUrl: "https://github.com/First/one", status: "pending" },
+      { id: "two", title: "two", repoUrl: "https://github.com/first/two", status: "pending" },
+    ]);
+    await page.goto("/");
+    await expect(page.locator(".project-card")).toHaveCount(2);
+    await expect(page.locator("#account-switch")).toHaveCount(0);
+  });
+
   test("search points to matches in the other view", async ({ page }) => {
     await page.goto("/");
     await page.locator("#project-search-input").fill("music");

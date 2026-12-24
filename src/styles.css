@@ -362,6 +362,43 @@ h1 {
   color: var(--muted);
 }
 
+.account-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: auto;
+  padding: 4px;
+  border: 2px solid var(--manager-main);
+  border-radius: 999px;
+}
+
+.account-switch button {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--manager-main);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.account-switch button:hover {
+  background: color-mix(in srgb, var(--manager-main) 14%, transparent);
+}
+
+.account-switch button[aria-pressed="true"] {
+  background: var(--manager-main);
+  color: var(--manager-bg);
+}
+
+.account-switch button:focus-visible {
+  outline: 2px solid var(--manager-accent);
+  outline-offset: 2px;
+}
+
 .status-banner {
   display: flex;
   align-items: center;
@@ -2253,6 +2290,27 @@ body.dark .confirm-button--ghost {
 
   .manager-row-question {
     flex: 1 1 100%;
+  }
+
+  .board-bar {
+    flex-wrap: wrap;
+    gap: 14px 8px;
+  }
+
+  .board-bar p {
+    font-size: 0.92rem;
+  }
+
+  /* On its own line, below the count and the Repo Manager button. */
+  .account-switch {
+    order: 1;
+    flex: 1 1 100%;
+    border-radius: 22px;
+  }
+
+  .account-switch button {
+    flex: 1 1 auto;
+    padding: 0 8px;
   }
 
   .repo-manager-button {

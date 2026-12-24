@@ -39,5 +39,14 @@ export const repoName = (repoUrl: string): string => {
   return name.replace(/\.git$/i, "");
 };
 
+/** The account a repo link belongs to: "username" for github.com/username/repo. */
+export const repoOwner = (repoUrl: string): string => {
+  try {
+    return new URL(repoUrl).pathname.split("/")[1] ?? "";
+  } catch {
+    return "";
+  }
+};
+
 export const errorMessage = (error: unknown, fallback: string): string =>
   error instanceof Error && error.message ? error.message : fallback;

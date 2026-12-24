@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { AccountSwitch } from "./components/AccountSwitch";
 import { ProjectCard } from "./components/ProjectCard";
 import { AddProjectModal } from "./components/AddProjectModal";
 import { EditRepoModal } from "./components/EditRepoModal";
@@ -7,8 +8,8 @@ import { DoneConfirmModal } from "./components/DoneConfirmModal";
 import { ThemeSwitch } from "./components/ThemeSwitch";
 import { Tip } from "./components/Tip";
 import { useProjects } from "./hooks/useProjects";
-import { errorMessage } from "./repoUrl";
-import type { Project, ProjectStatus } from "./types";
+import { errorMessage, repoOwner } from "./repoUrl";
+import type { NewProject, Project, ProjectStatus } from "./types";
 
 const sortProjects = (items: Project[]): Project[] =>
   [...items].sort((left, right) => {
@@ -26,6 +27,20 @@ const sortProjects = (items: Project[]): Project[] =>
 
     return left.title.localeCompare(right.title);
   });
+
+const sameAccount = (left: string, right: string) => left.toLowerCase() === right.toLowerCase();
+
+/** Every account with a repo on the board, in alphabetical order. */
+const listAccounts = (projects: Project[]): string[] => {
+  const accounts = new Map<string, string>();
+  for (const { repoUrl } of projects) {
+    const owner = repoOwner(repoUrl);
+    if (owner && !accounts.has(owner.toLowerCase())) {
+      accounts.set(owner.toLowerCase(), owner);
+    }
+  }
+  return [...accounts.values()].sort((left, right) => left.localeCompare(right));
+};
 
 export const App = () => {
   const {
@@ -47,6 +62,7 @@ export const App = () => {
     const savedStatus = localStorage.getItem("project-view");
     return savedStatus === "done" || savedStatus === "pending" ? savedStatus : "pending";
   });
+  const [savedAccount, setSavedAccount] = useState(() => localStorage.getItem("project-account"));
   const [searchTerm, setSearchTerm] = useState("");
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [managerOpen, setManagerOpen] = useState(false);
@@ -60,14 +76,38 @@ export const App = () => {
   const updateFromCard = (projectId: string, patch: { favorite?: boolean; status?: ProjectStatus }) =>
     updateProject(projectId, patch).catch((nextError) => setError(errorMessage(nextError, "Unable to update the repo.")));
 
+  const chooseAccount = (nextAccount: string | null) => {
+    setSavedAccount(nextAccount);
+    if (nextAccount) {
+      localStorage.setItem("project-account", nextAccount);
+    } else {
+      localStorage.removeItem("project-account");
+    }
+  };
+
+  const accounts = listAccounts(projects);
+  // With one account left there is nothing to switch between, so show everything.
+  const account =
+    accounts.length > 1 ? accounts.find((name) => savedAccount && sameAccount(name, savedAccount)) ?? null : null;
+  const accountProjects = account
+    ? projects.filter((project) => sameAccount(repoOwner(project.repoUrl), account))
+    : projects;
+
+  // Never hide a repo that was just added.
+  const showAdded = (added: NewProject[]) => {
+    if (account && added.some((project) => !sameAccount(repoOwner(project.repoUrl), account))) {
+      chooseAccount(null);
+    }
+  };
+
   const normalizedSearch = searchTerm.trim().toLowerCase();
-  const matchingProjects = sortProjects(projects).filter((project) =>
+  const matchingProjects = sortProjects(accountProjects).filter((project) =>
     project.title.toLowerCase().includes(normalizedSearch)
   );
   const visibleProjects = matchingProjects.filter((project) => project.status === currentProjectStatus);
   const otherMatches = matchingProjects.length - visibleProjects.length;
   const otherStatus: ProjectStatus = currentProjectStatus === "done" ? "pending" : "done";
-  const doneCount = projects.filter((project) => project.status === "done").length;
+  const doneCount = accountProjects.filter((project) => project.status === "done").length;
   const pendingDoneProject = projects.find((project) => project.id === pendingDoneProjectId);
   const editingProject = projects.find((project) => project.id === editingProjectId);
   const visibleProjectOrderKey = visibleProjects.map((project) => project.id).join("|");
@@ -249,8 +289,9 @@ export const App = () => {
 
         <div className="board-bar">
           <p id="project-count">
-            {loading || loadFailed ? "" : `${projects.length - doneCount} pending · ${doneCount} done`}
+            {loading || loadFailed ? "" : `${accountProjects.length - doneCount} pending · ${doneCount} done`}
           </p>
+          {accounts.length > 1 ? <AccountSwitch accounts={accounts} value={account} onChange={chooseAccount} /> : null}
           <button
             id="open-manager-button"
             className="repo-manager-button"
@@ -298,8 +339,8 @@ export const App = () => {
                     {normalizedSearch
                       ? `No ${currentProjectStatus} repos match “${searchTerm.trim()}”.`
                       : currentProjectStatus === "pending"
-                        ? "Nothing pending. Everything on your board is done."
-                        : "Nothing done yet. Tick a pending repo when you finish it."}
+                        ? `Nothing pending${account ? ` for ${account}` : ""}. Everything here is done.`
+                        : `Nothing done yet${account ? ` for ${account}` : ""}. Tick a pending repo when you finish it.`}
                   </p>
                   {otherMatches ? (
                     <button type="button" onClick={() => setCurrentProjectStatus(otherStatus)}>
@@ -317,8 +358,15 @@ export const App = () => {
             currentStatus={currentProjectStatus}
             projects={projects}
             onClose={() => setAddModalOpen(false)}
-            onCreateProject={createProject}
-            onImportProjects={importProjects}
+            onCreateProject={async (project) => {
+              await createProject(project);
+              showAdded([project]);
+            }}
+            onImportProjects={async (nextProjects) => {
+              const result = await importProjects(nextProjects);
+              showAdded(nextProjects);
+              return result;
+            }}
           />
         ) : null}
 
