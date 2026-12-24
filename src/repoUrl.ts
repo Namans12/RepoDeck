@@ -1,6 +1,19 @@
 export const withProtocol = (value: string): string => {
   const trimmed = value.trim();
-  return /^[a-z][a-z\d+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  return /^[a-z][a-z\d+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+};
+
+export const optionalUrl = (value: string): string | null => (value.trim() ? withProtocol(value) : null);
+
+/** GitHub lets people type anything as a homepage, so only real web addresses count. */
+export const homepageUrl = (homepage: string | null): string | null => {
+  const url = optionalUrl(homepage ?? "");
+  try {
+    const { protocol, hostname } = new URL(url ?? "");
+    return /^https?:$/.test(protocol) && hostname.includes(".") ? url : null;
+  } catch {
+    return null;
+  }
 };
 
 // Two links with the same key point at the same repo. Keep in step with

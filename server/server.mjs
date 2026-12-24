@@ -32,6 +32,15 @@ const sendText = (response, statusCode, message) => {
   response.end(message);
 };
 
+const isWebUrl = (url) => {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+
 const normalizeProject = (project) => {
   if (!project || typeof project !== "object") {
     return null;
@@ -41,17 +50,18 @@ const normalizeProject = (project) => {
   const repoUrl = typeof project.repoUrl === "string" ? project.repoUrl.trim() : "";
   const status = project.status === "done" ? "done" : project.status === "pending" ? "pending" : null;
   const id = typeof project.id === "string" ? project.id.trim() : "";
+  const liveUrl = typeof project.liveUrl === "string" && isWebUrl(project.liveUrl) ? project.liveUrl : null;
   const favorite = typeof project.favorite === "boolean" ? project.favorite : false;
   const favoriteOrder =
     typeof project.favoriteOrder === "number" && Number.isFinite(project.favoriteOrder)
       ? project.favoriteOrder
       : null;
 
-  if (!id || !title || !isRepoUrl(repoUrl) || !status) {
+  if (!id || !title || !isWebUrl(repoUrl) || !status) {
     return null;
   }
 
-  return { id, title, repoUrl, status, favorite, favoriteOrder };
+  return { id, title, repoUrl, liveUrl, status, favorite, favoriteOrder };
 };
 
 const readProjects = async () => {
@@ -131,15 +141,6 @@ const parsePayload = async (request) => {
 
 const isStatus = (value) => value === "done" || value === "pending";
 
-const isRepoUrl = (repoUrl) => {
-  try {
-    const parsed = new URL(repoUrl);
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
-};
-
 const titleKey = (title) => title.trim().toLowerCase();
 
 // Keep in step with repoUrlKey in src/repoUrl.ts.
@@ -167,10 +168,21 @@ const checkTitle = (title) => {
 };
 
 const checkRepoUrl = (repoUrl) => {
-  if (typeof repoUrl !== "string" || !isRepoUrl(repoUrl.trim())) {
+  if (typeof repoUrl !== "string" || !isWebUrl(repoUrl.trim())) {
     throw new RequestError(400, "Enter a valid repo link, such as https://github.com/username/repo.");
   }
   return repoUrl.trim();
+};
+
+// A live link is optional: null, an empty text or nothing at all means there isn't one.
+const checkLiveUrl = (liveUrl) => {
+  if (liveUrl === undefined || liveUrl === null || liveUrl === "") {
+    return null;
+  }
+  if (typeof liveUrl !== "string" || !isWebUrl(liveUrl.trim())) {
+    throw new RequestError(400, "Enter a valid live link, such as https://my-project.vercel.app.");
+  }
+  return liveUrl.trim();
 };
 
 const checkStatus = (status) => {
@@ -192,10 +204,11 @@ const checkConflicts = (projects, { title, repoUrl }, ignoreId) => {
 const nextFavoriteOrder = (projects) =>
   Math.max(0, ...projects.map((project) => project.favoriteOrder ?? 0)) + 1;
 
-const createProject = ({ title, repoUrl, status, favorite = false, favoriteOrder = null }) => ({
+const createProject = ({ title, repoUrl, liveUrl, status, favorite = false, favoriteOrder = null }) => ({
   id: `repo-${randomUUID()}`,
   title,
   repoUrl,
+  liveUrl,
   status,
   favorite,
   favoriteOrder,
@@ -204,6 +217,7 @@ const createProject = ({ title, repoUrl, status, favorite = false, favoriteOrder
 const addProject = (payload) => {
   const title = checkTitle(payload.title);
   const repoUrl = checkRepoUrl(payload.repoUrl);
+  const liveUrl = checkLiveUrl(payload.liveUrl);
   const status = checkStatus(payload.status);
   const favorite = payload.favorite === true;
 
@@ -212,6 +226,7 @@ const addProject = (payload) => {
     const project = createProject({
       title,
       repoUrl,
+      liveUrl,
       status,
       favorite,
       favoriteOrder: favorite ? nextFavoriteOrder(projects) : null,
@@ -231,12 +246,13 @@ const importProjects = (payload) => {
   const incoming = payload.projects.map((project) => ({
     title: checkTitle(project?.title),
     repoUrl: checkRepoUrl(project?.repoUrl),
+    liveUrl: checkLiveUrl(project?.liveUrl),
     status: checkStatus(project?.status),
   }));
 
   return changeProjects((projects) => {
     const added = [];
-    for (const { title, repoUrl, status } of incoming) {
+    for (const { title, repoUrl, liveUrl, status } of incoming) {
       if (hasRepoUrl(projects, repoUrl)) {
         continue;
       }
@@ -247,7 +263,7 @@ const importProjects = (payload) => {
         continue;
       }
 
-      const project = createProject({ title: freeTitle, repoUrl, status });
+      const project = createProject({ title: freeTitle, repoUrl, liveUrl, status });
       projects.push(project);
       added.push(project);
     }
@@ -273,6 +289,9 @@ const updateProject = (id, payload) =>
     }
     if ("repoUrl" in payload) {
       project.repoUrl = checkRepoUrl(payload.repoUrl);
+    }
+    if ("liveUrl" in payload) {
+      project.liveUrl = checkLiveUrl(payload.liveUrl);
     }
     if ("title" in payload || "repoUrl" in payload) {
       checkConflicts(projects, project, id);

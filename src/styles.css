@@ -482,27 +482,50 @@ body:not(.dark) .project-card--favorite {
   width: 100%;
 }
 
-.project-github-link {
-  display: inline-flex;
+.project-card__links {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  color: color-mix(in srgb, var(--text) 84%, white 16%);
-  text-decoration: none;
-  transition: transform 0.2s ease, color 0.2s ease, opacity 0.2s ease;
-  opacity: 0.92;
+  gap: 14px;
 }
 
-.project-github-link svg {
+.card-icon {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: color-mix(in srgb, var(--text) 84%, white 16%);
+  cursor: pointer;
+}
+
+.card-icon > svg {
   width: 28px;
   height: 28px;
   fill: currentColor;
+  transition: transform 0.12s ease;
 }
 
-.project-github-link:hover,
-.project-github-link:focus-visible {
+.card-icon > .card-icon__stroked {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.card-icon:hover,
+.card-icon:focus-visible {
   color: var(--github-hover-color);
-  transform: translateY(-2px) scale(1.05);
-  opacity: 1;
+}
+
+/* Only the icon grows, so its label stays still and sharp. */
+.card-icon:hover > svg {
+  transform: scale(1.08);
+}
+
+.card-icon:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+  border-radius: 6px;
 }
 
 .project-favorite-toggle {
@@ -518,37 +541,62 @@ body:not(.dark) .project-card--favorite {
 .tip {
   position: absolute;
   z-index: 30;
-  padding: 6px 11px;
-  border: 1.5px solid var(--manager-main);
+  height: 32px;
+  padding: 0 12px;
+  border: 2px solid var(--manager-main);
   border-radius: 10px;
   background: var(--manager-bg);
   color: var(--manager-main);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.2));
   font-family: Georgia, "Times New Roman", serif;
   font-size: 0.82rem;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 28px;
   letter-spacing: 0;
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.14s ease, visibility 0.14s;
+  transition: opacity 0.1s ease, visibility 0.1s;
 }
 
-.tip::after {
-  content: "";
+/* Sits on the border: the curve's flat ends run along the middle of the border line. */
+.tip__arrow {
   position: absolute;
-  width: 8px;
-  height: 8px;
-  background: inherit;
-  border: solid var(--manager-main);
-  border-width: 1.5px 0 0 1.5px;
+  width: 24px;
+  height: 10px;
+  overflow: visible;
+}
+
+.tip__arrow-fill {
+  fill: var(--manager-bg);
+}
+
+.tip__arrow-line {
+  fill: none;
+  stroke: var(--manager-main);
+  stroke-width: 2;
 }
 
 .tip--below,
 .tip--below-end {
-  top: calc(100% + 10px);
+  top: calc(100% + 12px);
+}
+
+.tip--below > .tip__arrow,
+.tip--below-end > .tip__arrow {
+  bottom: 100%;
+}
+
+.tip--above-start,
+.tip--above-end {
+  bottom: calc(100% + 12px);
+}
+
+.tip--above-start > .tip__arrow,
+.tip--above-end > .tip__arrow {
+  top: 100%;
+  rotate: 180deg;
 }
 
 .tip--below {
@@ -556,54 +604,40 @@ body:not(.dark) .project-card--favorite {
   translate: -50% 0;
 }
 
-.tip--below::after {
-  top: -5.5px;
-  left: calc(50% - 4px);
-  rotate: 45deg;
+.tip--below > .tip__arrow {
+  left: calc(50% - 12px);
 }
 
+/* The offsets below put each arrow's point on the middle of its icon. */
 .tip--below-end {
-  top: calc(100% - 2px);
-  right: 4px;
+  top: 100%;
+  right: 0;
 }
 
-.tip--below-end::after {
-  top: -5.5px;
-  right: 15px;
-  rotate: 45deg;
+.tip--below-end > .tip__arrow {
+  right: 11px;
 }
 
-.tip--left,
-.tip--right {
-  top: 50%;
-  translate: 0 -50%;
+.tip--above-start {
+  left: -12px;
 }
 
-.tip--left {
-  right: calc(100% + 12px);
+.tip--above-start > .tip__arrow {
+  left: 12px;
 }
 
-.tip--left::after {
-  top: calc(50% - 4px);
-  right: -5.5px;
-  rotate: 135deg;
+.tip--above-end {
+  right: -4px;
 }
 
-.tip--right {
-  left: calc(100% + 12px);
-}
-
-.tip--right::after {
-  top: calc(50% - 4px);
-  left: -5.5px;
-  rotate: -45deg;
+.tip--above-end > .tip__arrow {
+  right: 12px;
 }
 
 @media (hover: hover) {
   .has-tip:hover > .tip {
     opacity: 1;
     visibility: visible;
-    transition-delay: 0.12s;
   }
 }
 
@@ -919,13 +953,14 @@ body:not(.dark) .project-card--favorite {
   right: 50px;
   height: 20px;
   opacity: 0;
-  transform: translateY(75px) translateX(-75px);
-  transition: transform 0.3s ease, opacity 0.2s ease;
+  transform: translateY(var(--switch-height)) translateX(-75px);
 }
 
+/* The rocket takes off once the knob has arrived, and is simply gone when switching back. */
 #theme-toggle:checked + .theme-slider .spaceship {
+  transition: transform 1.9s cubic-bezier(0.4, 0.2, 0.6, 0.8) 0.32s, opacity 0.15s ease 0.32s;
   opacity: 1;
-  transform: translateY(-50px) translateX(20px);
+  transform: translateY(-26px) translateX(12px);
 }
 
 .status-switch {
@@ -1422,6 +1457,10 @@ body.dark .modal-feedback {
   text-wrap: balance;
 }
 
+.form--edit {
+  width: min(520px, 100%);
+}
+
 .form--add {
   min-height: min(480px, 100%);
 }
@@ -1674,7 +1713,7 @@ body.dark .project-manager-row {
 }
 
 .project-manager-row .modal-feedback,
-.manager-edit-form {
+.edit-repo-form {
   flex: 1 1 100%;
 }
 
@@ -1798,7 +1837,7 @@ body.dark .project-manager-row {
   overflow: visible;
   background: linear-gradient(145deg, color-mix(in srgb, var(--check-surface) 92%, white 8%), color-mix(in srgb, var(--check-surface) 90%, black 10%));
   border-radius: 12px;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.12s ease;
   border: 1.5px solid color-mix(in srgb, var(--text) 26%, transparent);
   box-shadow: 0 4px 10px var(--check-glow-dark);
 }
@@ -1829,9 +1868,8 @@ body.dark .project-manager-row {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
   transition:
-    opacity 0.16s ease,
-    stroke 0.16s ease,
-    stroke-dashoffset 0.32s cubic-bezier(0.5, -0.4, 0.5, 1.4);
+    opacity 0.08s ease,
+    stroke-dashoffset 0.12s ease-out;
 }
 
 .project-tickbox input:checked + .checkmark {
@@ -1846,35 +1884,18 @@ body.dark .project-manager-row {
   stroke-dashoffset: 0;
 }
 
-.project-tickbox input:not(:checked) + .checkmark .tick-path {
-  opacity: 0;
-  stroke-dashoffset: 1;
-}
-
 .project-tickbox:hover .checkmark {
   transform: scale(1.05);
 }
 
-.project-tickbox.project-tickbox--preview input + .checkmark .tick-path {
+.project-tickbox:is(:hover, :has(input:focus-visible)) .tick-path {
   opacity: 1;
   stroke: var(--tick-preview);
   stroke-dashoffset: 0;
-  transition:
-    opacity 0.12s ease,
-    stroke 0.12s ease,
-    stroke-dashoffset 0.18s ease;
 }
 
-.project-tickbox.project-tickbox--preview input + .checkmark {
-  background: linear-gradient(
-    145deg,
-    color-mix(in srgb, var(--check-surface) 82%, white 18%),
-    color-mix(in srgb, var(--status-on) 18%, var(--check-surface))
-  );
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--status-on) 55%, transparent),
-    0 4px 10px var(--check-glow-dark),
-    0 0 16px color-mix(in srgb, var(--status-on) 24%, transparent);
+.project-tickbox:is(:hover, :has(input:focus-visible)) .checkmark {
+  border-color: var(--tick-preview);
 }
 
 .project-tickbox input:active + .checkmark {
@@ -2003,10 +2024,6 @@ body.dark .confirm-button--ghost {
   opacity: 0;
   transform: scale(0.45);
   filter: drop-shadow(0 0 0 color-mix(in srgb, var(--heart-color) 0%, transparent));
-}
-
-.heart-container:hover {
-  transform: scale(1.02);
 }
 
 .heart-container .checkbox:focus-visible ~ .svg-container .svg-outline {

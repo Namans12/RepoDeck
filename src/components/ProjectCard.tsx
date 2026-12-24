@@ -1,5 +1,5 @@
-import { useState } from "react";
 import type { Project } from "../types";
+import { Tip } from "./Tip";
 
 const githubIcon = (
   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -7,10 +7,24 @@ const githubIcon = (
   </svg>
 );
 
+const liveIcon = (
+  <svg className="card-icon__stroked" viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r="10" />
+    <path d="M2 12h20M12 2c3 3 4.2 6.4 4.2 10S15 19 12 22c-3-3-4.2-6.4-4.2-10S9 5 12 2Z" />
+  </svg>
+);
+
+const editIcon = (
+  <svg className="card-icon__stroked" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 20l1.2-4.8L16.4 4a2 2 0 0 1 2.8 0l.8.8a2 2 0 0 1 0 2.8L8.8 18.8 4 20ZM14.4 6l3.6 3.6" />
+  </svg>
+);
+
 type ProjectCardProps = {
   index: number;
   project: Project;
   onFavoriteChange: (projectId: string, favorite: boolean) => void;
+  onEdit: (projectId: string) => void;
   onRequestDone: (projectId: string) => void;
 };
 
@@ -18,9 +32,9 @@ export const ProjectCard = ({
   index,
   project,
   onFavoriteChange,
+  onEdit,
   onRequestDone,
 }: ProjectCardProps) => {
-  const [pendingHoverPreview, setPendingHoverPreview] = useState(false);
   const favoriteId = `favorite-${project.id}`;
   const doneId = `done-${project.id}`;
   const showDoneToggle = project.status !== "done";
@@ -50,36 +64,49 @@ export const ProjectCard = ({
               <path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Z"></path>
             </svg>
           </div>
-          <span className="tip tip--below-end" aria-hidden="true">
-            {project.favorite ? "Remove from favorites" : "Add to favorites"}
-          </span>
+          <Tip side="below-end">{project.favorite ? "Remove from favorites" : "Add to favorites"}</Tip>
         </div>
       </div>
 
       <div className="project-card__actions">
-        <a
-          className="project-github-link has-tip"
-          href={project.repoUrl}
-          target="_blank"
-          rel="noreferrer noopener"
-          aria-label={`Open ${project.title} on GitHub`}
-        >
-          {githubIcon}
-          <span className="tip tip--right" aria-hidden="true">
-            Open on GitHub
-          </span>
-        </a>
+        <div className="project-card__links">
+          <a
+            className="card-icon project-github-link has-tip"
+            href={project.repoUrl}
+            target="_blank"
+            rel="noreferrer noopener"
+            aria-label={`Open ${project.title} on GitHub`}
+          >
+            {githubIcon}
+            <Tip side="above-start">Open on GitHub</Tip>
+          </a>
+          {project.liveUrl ? (
+            <a
+              className="card-icon project-live-link has-tip"
+              href={project.liveUrl}
+              target="_blank"
+              rel="noreferrer noopener"
+              aria-label={`Open the live site of ${project.title}`}
+            >
+              {liveIcon}
+              <Tip side="above-start">Open live site</Tip>
+            </a>
+          ) : null}
+          <button
+            type="button"
+            className="card-icon project-edit-button has-tip"
+            aria-label={`Edit ${project.title}`}
+            onClick={() => onEdit(project.id)}
+          >
+            {editIcon}
+            <Tip side="above-start">Rename or edit</Tip>
+          </button>
+        </div>
         {showDoneToggle ? (
           <label
-            className={`project-tickbox project-tickbox--pending has-tip${pendingHoverPreview ? " project-tickbox--preview" : ""}`}
+            className="project-tickbox project-tickbox--pending has-tip"
             data-project-id={project.id}
             htmlFor={doneId}
-            onMouseEnter={() => setPendingHoverPreview(true)}
-            onMouseLeave={() => setPendingHoverPreview(false)}
-            onPointerEnter={() => setPendingHoverPreview(true)}
-            onPointerLeave={() => setPendingHoverPreview(false)}
-            onFocus={() => setPendingHoverPreview(true)}
-            onBlur={() => setPendingHoverPreview(false)}
           >
             <input
               id={doneId}
@@ -96,9 +123,7 @@ export const ProjectCard = ({
                 <path className="tick-path tick-stroke--long" d="M25 38.5L42 21.5" />
               </svg>
             </div>
-            <span className="tip tip--left" aria-hidden="true">
-              Mark as done
-            </span>
+            <Tip side="above-end">Mark as done</Tip>
           </label>
         ) : null}
       </div>

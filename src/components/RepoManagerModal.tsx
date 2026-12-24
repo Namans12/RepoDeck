@@ -1,7 +1,7 @@
 import { useState } from "react";
-import type { FormEvent } from "react";
-import { errorMessage, withProtocol } from "../repoUrl";
+import { errorMessage } from "../repoUrl";
 import type { Project, ProjectPatch } from "../types";
+import { EditRepoForm } from "./EditRepoForm";
 import { Modal } from "./Modal";
 import { StatusSelect } from "./StatusSelect";
 
@@ -19,77 +19,30 @@ type ManagerRowProps = Pick<RepoManagerModalProps, "onUpdateProject" | "onDelete
 
 const ManagerRow = ({ project, onUpdateProject, onDeleteProject }: ManagerRowProps) => {
   const [mode, setMode] = useState<"view" | "edit" | "delete">("view");
-  const [title, setTitle] = useState(project.title);
-  const [repoUrl, setRepoUrl] = useState(project.repoUrl);
   const [error, setError] = useState("");
 
-  const run = async (action: Promise<void>, fallback: string): Promise<boolean> => {
+  const run = async (action: Promise<void>, fallback: string): Promise<void> => {
     setError("");
     try {
       await action;
-      return true;
     } catch (nextError) {
       setError(errorMessage(nextError, fallback));
-      return false;
     }
   };
 
   const showMode = (nextMode: typeof mode) => {
     setError("");
-    setTitle(project.title);
-    setRepoUrl(project.repoUrl);
     setMode(nextMode);
-  };
-
-  const saveEdit = async (event: FormEvent) => {
-    event.preventDefault();
-    const saved = await run(
-      onUpdateProject(project.id, { title: title.trim(), repoUrl: withProtocol(repoUrl) }),
-      "Unable to save the changes."
-    );
-    if (saved) {
-      setMode("view");
-    }
   };
 
   return (
     <article className="project-manager-row" data-project-id={project.id}>
       {mode === "edit" ? (
-        <form className="dialog-form manager-edit-form" onSubmit={saveEdit}>
-          <label className="field">
-            Title
-            <input
-              type="text"
-              required
-              maxLength={100}
-              autoFocus
-              className="input"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-            />
-          </label>
-          <label className="field">
-            Repo link
-            <input
-              type="text"
-              inputMode="url"
-              autoCapitalize="none"
-              spellCheck={false}
-              required
-              className="input"
-              value={repoUrl}
-              onChange={(event) => setRepoUrl(event.target.value)}
-            />
-          </label>
-          <div className="manager-row-buttons">
-            <button type="button" className="button-small" onClick={() => showMode("view")}>
-              Cancel
-            </button>
-            <button type="submit" className="button-small button-confirm--primary">
-              Save
-            </button>
-          </div>
-        </form>
+        <EditRepoForm
+          project={project}
+          onSave={(patch) => onUpdateProject(project.id, patch)}
+          onClose={() => showMode("view")}
+        />
       ) : (
         <>
           <div className="project-manager-row__info">
@@ -97,6 +50,11 @@ const ManagerRow = ({ project, onUpdateProject, onDeleteProject }: ManagerRowPro
             <a href={project.repoUrl} target="_blank" rel="noreferrer noopener">
               {project.repoUrl.replace(/^https?:\/\/(www\.)?/, "")}
             </a>
+            {project.liveUrl ? (
+              <a href={project.liveUrl} target="_blank" rel="noreferrer noopener">
+                Live site
+              </a>
+            ) : null}
           </div>
 
           {mode === "delete" ? (

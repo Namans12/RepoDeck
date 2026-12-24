@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ProjectCard } from "./components/ProjectCard";
 import { AddProjectModal } from "./components/AddProjectModal";
+import { EditRepoModal } from "./components/EditRepoModal";
 import { RepoManagerModal } from "./components/RepoManagerModal";
 import { DoneConfirmModal } from "./components/DoneConfirmModal";
 import { ThemeSwitch } from "./components/ThemeSwitch";
+import { Tip } from "./components/Tip";
 import { useProjects } from "./hooks/useProjects";
 import { errorMessage } from "./repoUrl";
 import type { Project, ProjectStatus } from "./types";
@@ -48,6 +50,7 @@ export const App = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [managerOpen, setManagerOpen] = useState(false);
+  const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
   const [pendingDoneProjectId, setPendingDoneProjectId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -66,6 +69,7 @@ export const App = () => {
   const otherStatus: ProjectStatus = currentProjectStatus === "done" ? "pending" : "done";
   const doneCount = projects.filter((project) => project.status === "done").length;
   const pendingDoneProject = projects.find((project) => project.id === pendingDoneProjectId);
+  const editingProject = projects.find((project) => project.id === editingProjectId);
   const visibleProjectOrderKey = visibleProjects.map((project) => project.id).join("|");
 
   useLayoutEffect(() => {
@@ -172,7 +176,7 @@ export const App = () => {
                 onClick={openAddModal}
               >
                 <span className="add-project-button__plus" aria-hidden="true">+</span>
-                <span className="tip tip--below" aria-hidden="true">Add repos</span>
+                <Tip side="below">Add repos</Tip>
               </button>
               <div className="search-shell">
                 <div className="project-search-container has-tip">
@@ -191,7 +195,7 @@ export const App = () => {
                       <path fill="none" stroke="currentColor" strokeLinecap="round" strokeMiterlimit="10" strokeWidth="32" d="M338.29 338.29L448 448" />
                     </svg>
                   </div>
-                  <span className="tip tip--below" aria-hidden="true">Search repos</span>
+                  <Tip side="below">Search repos</Tip>
                 </div>
               </div>
             </div>
@@ -273,6 +277,7 @@ export const App = () => {
               index={index}
               project={project}
               onFavoriteChange={(projectId, favorite) => void updateFromCard(projectId, { favorite })}
+              onEdit={setEditingProjectId}
               onRequestDone={setPendingDoneProjectId}
             />
           ))}
@@ -324,6 +329,14 @@ export const App = () => {
             onAddRepos={openAddModal}
             onUpdateProject={updateProject}
             onDeleteProject={deleteProject}
+          />
+        ) : null}
+
+        {editingProject ? (
+          <EditRepoModal
+            project={editingProject}
+            onSave={(patch) => updateProject(editingProject.id, patch)}
+            onClose={() => setEditingProjectId(null)}
           />
         ) : null}
 

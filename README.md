@@ -17,6 +17,8 @@ A board for keeping track of your repositories. Each repo is a card: mark it as 
 
 - **GitHub import.** Lists any account's public repos and adds the ones you pick in one go. No login needed.
 - **Favorites.** Liked repos move to the front, in the order you liked them.
+- **Live links.** A repo with a live site gets a second icon that opens it. Imports pick the link up from GitHub.
+- **Rename anything.** The pencil on each card changes its title and links.
 - **Search.** Filters the cards as you type.
 - **Repo manager.** Edit, favorite, move or remove any repo from one list.
 - **No duplicates.** A title or link that's already on the board is rejected.

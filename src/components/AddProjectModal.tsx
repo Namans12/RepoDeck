@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { errorMessage, repoName, withProtocol } from "../repoUrl";
+import { errorMessage, optionalUrl, repoName, withProtocol } from "../repoUrl";
 import type { ImportResult, NewProject, Project, ProjectStatus } from "../types";
 import { GitHubImport } from "./GitHubImport";
 import { Modal } from "./Modal";
@@ -24,6 +24,7 @@ export const AddProjectModal = ({
   const [source, setSource] = useState<"github" | "manual">("github");
   const [title, setTitle] = useState("");
   const [repoUrl, setRepoUrl] = useState("");
+  const [liveUrl, setLiveUrl] = useState("");
   const [status, setStatus] = useState<ProjectStatus>(currentStatus);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -41,7 +42,7 @@ export const AddProjectModal = ({
     setError("");
     setSaving(true);
     try {
-      await onCreateProject({ title: title.trim(), repoUrl: withProtocol(repoUrl), status });
+      await onCreateProject({ title: title.trim(), repoUrl: withProtocol(repoUrl), liveUrl: optionalUrl(liveUrl), status });
       onClose();
     } catch (nextError) {
       setError(errorMessage(nextError, "Unable to save the repo."));
@@ -114,6 +115,21 @@ export const AddProjectModal = ({
               className="input"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
+            />
+          </label>
+          <label className="field">
+            Live link (optional)
+            <input
+              id="quick-project-live-input"
+              type="text"
+              inputMode="url"
+              autoCapitalize="none"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="my-project.vercel.app"
+              className="input"
+              value={liveUrl}
+              onChange={(event) => setLiveUrl(event.target.value)}
             />
           </label>
           <p className="modal-feedback" id="quick-manager-feedback" role="alert">

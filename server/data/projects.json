@@ -3,6 +3,7 @@
     "id": "namans1201-agent-wind-tunnel",
     "title": "agent-wind-tunnel",
     "repoUrl": "https://github.com/namans1201/agent-wind-tunnel",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -11,6 +12,7 @@
     "id": "namans12-agents-bridge",
     "title": "agents-bridge",
     "repoUrl": "https://github.com/Namans12/agents-bridge",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -19,6 +21,7 @@
     "id": "namans12-ai-sys",
     "title": "ai-sys",
     "repoUrl": "https://github.com/Namans12/ai-sys",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -27,6 +30,7 @@
     "id": "namans12-alpenglow",
     "title": "Alpenglow",
     "repoUrl": "https://github.com/Namans12/Alpenglow",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -35,6 +39,7 @@
     "id": "namans12-audio-noise-remover",
     "title": "audio-noise-remover",
     "repoUrl": "https://github.com/Namans12/audio-noise-remover",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -43,6 +48,7 @@
     "id": "namans1201-blocksmith",
     "title": "Blocksmith",
     "repoUrl": "https://github.com/namans1201/Blocksmith",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -51,6 +57,7 @@
     "id": "namans12-bookmark-sorter",
     "title": "bookmark-sorter",
     "repoUrl": "https://github.com/Namans12/bookmark-sorter",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -59,6 +66,7 @@
     "id": "namans12-capstone-frontend",
     "title": "Capstone-Frontend",
     "repoUrl": "https://github.com/Namans12/Capstone-Frontend",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -67,6 +75,7 @@
     "id": "namans12-clinic-app",
     "title": "Clinic-App",
     "repoUrl": "https://github.com/Namans12/Clinic-App",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -75,6 +84,7 @@
     "id": "namans1201-clipclap",
     "title": "ClipClap",
     "repoUrl": "https://github.com/namans1201/ClipClap",
+    "liveUrl": "https://clipclaps.vercel.app",
     "status": "done",
     "favorite": false,
     "favoriteOrder": null
@@ -83,6 +93,7 @@
     "id": "namans12-cogmem-llm",
     "title": "cogmem-llm",
     "repoUrl": "https://github.com/Namans12/cogmem-llm",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -91,6 +102,7 @@
     "id": "namans12-cueline",
     "title": "cueline",
     "repoUrl": "https://github.com/Namans12/cueline",
+    "liveUrl": "https://namans12.github.io/cueline/",
     "status": "done",
     "favorite": false,
     "favoriteOrder": null
@@ -99,6 +111,7 @@
     "id": "namans12-driftborn",
     "title": "driftborn",
     "repoUrl": "https://github.com/Namans12/driftborn",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -107,6 +120,7 @@
     "id": "namans12-dualslate",
     "title": "DualSlate",
     "repoUrl": "https://github.com/Namans12/DualSlate",
+    "liveUrl": "https://github.com/Namans12/DualSlate/releases/latest",
     "status": "done",
     "favorite": false,
     "favoriteOrder": null
@@ -115,6 +129,7 @@
     "id": "namans12-duplicate-app",
     "title": "duplicate-app",
     "repoUrl": "https://github.com/Namans12/duplicate-app",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -123,6 +138,7 @@
     "id": "namans12-faster-multi-document-summarization",
     "title": "Faster-Multi-Document-Summarization",
     "repoUrl": "https://github.com/Namans12/Faster-Multi-Document-Summarization",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -131,6 +147,7 @@
     "id": "namans12-heartguard-ai",
     "title": "HeartGuard-AI",
     "repoUrl": "https://github.com/Namans12/HeartGuard-AI",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -139,6 +156,7 @@
     "id": "namans12-holohead",
     "title": "HoloHead",
     "repoUrl": "https://github.com/Namans12/HoloHead",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -147,6 +165,7 @@
     "id": "namans1201-hoverfield",
     "title": "Hoverfield",
     "repoUrl": "https://github.com/namans1201/Hoverfield",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -155,6 +174,7 @@
     "id": "namans12-musicpipeline",
     "title": "musicpipeline",
     "repoUrl": "https://github.com/Namans12/musicpipeline",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -163,6 +183,7 @@
     "id": "namans12-navimed-scheduler",
     "title": "NaviMed-Scheduler",
     "repoUrl": "https://github.com/Namans12/NaviMed-Scheduler",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -171,6 +192,7 @@
     "id": "namans12-nodes-todo",
     "title": "nodes-todo",
     "repoUrl": "https://github.com/Namans12/nodes-todo",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -179,6 +201,7 @@
     "id": "namans12-nodes-todo-backend",
     "title": "nodes-todo-backend",
     "repoUrl": "https://github.com/Namans12/nodes-todo-backend",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -187,6 +210,7 @@
     "id": "namans12-nourishcue",
     "title": "nourishcue",
     "repoUrl": "https://github.com/Namans12/nourishcue",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -195,6 +219,7 @@
     "id": "namans12-nova",
     "title": "Nova",
     "repoUrl": "https://github.com/Namans12/Nova",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -203,6 +228,7 @@
     "id": "namans1201-orchard",
     "title": "Orchard",
     "repoUrl": "https://github.com/namans1201/Orchard",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -211,6 +237,7 @@
     "id": "namans12-paper-api",
     "title": "paper-api",
     "repoUrl": "https://github.com/Namans12/paper-api",
+    "liveUrl": "https://paperapi.vercel.app",
     "status": "done",
     "favorite": false,
     "favoriteOrder": null
@@ -219,6 +246,7 @@
     "id": "namans12-patch-precedent",
     "title": "patch-precedent",
     "repoUrl": "https://github.com/Namans12/patch-precedent",
+    "liveUrl": "https://patch-precedent.vercel.app",
     "status": "done",
     "favorite": false,
     "favoriteOrder": null
@@ -227,6 +255,7 @@
     "id": "namans12-personal-money-manager",
     "title": "Personal-Money-Manager",
     "repoUrl": "https://github.com/Namans12/Personal-Money-Manager",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -235,6 +264,7 @@
     "id": "namans12-picsorter",
     "title": "PicSorter",
     "repoUrl": "https://github.com/Namans12/PicSorter",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -243,6 +273,7 @@
     "id": "namans1201-pixelcraft",
     "title": "Pixelcraft",
     "repoUrl": "https://github.com/namans1201/Pixelcraft",
+    "liveUrl": "https://namans1201.github.io/Pixelcraft/",
     "status": "done",
     "favorite": false,
     "favoriteOrder": null
@@ -251,6 +282,7 @@
     "id": "namans12-proxitune",
     "title": "Proxitune",
     "repoUrl": "https://github.com/Namans12/Proxitune",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -259,6 +291,7 @@
     "id": "namans1201-quest-log",
     "title": "quest-log",
     "repoUrl": "https://github.com/namans1201/quest-log",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -267,6 +300,7 @@
     "id": "namans1201-recalllm",
     "title": "RecallLM",
     "repoUrl": "https://github.com/namans1201/RecallLM",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -275,6 +309,7 @@
     "id": "namans12-remedy",
     "title": "remedy",
     "repoUrl": "https://github.com/Namans12/remedy",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -283,6 +318,7 @@
     "id": "namans12-repodeck",
     "title": "RepoDeck",
     "repoUrl": "https://github.com/Namans12/RepoDeck",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -291,6 +327,7 @@
     "id": "namans12-ringsleuth",
     "title": "RingSleuth",
     "repoUrl": "https://github.com/Namans12/RingSleuth",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -299,6 +336,7 @@
     "id": "namans12-scam-shield",
     "title": "scam-shield",
     "repoUrl": "https://github.com/Namans12/scam-shield",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -307,6 +345,7 @@
     "id": "namans12-scraper-downloader-raretoons",
     "title": "scraper-downloader-raretoons",
     "repoUrl": "https://github.com/Namans12/scraper-downloader-raretoons",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -315,6 +354,7 @@
     "id": "namans1201-scrollfolio",
     "title": "Scrollfolio",
     "repoUrl": "https://github.com/namans1201/Scrollfolio",
+    "liveUrl": "https://projectlibrary.indevs.in",
     "status": "done",
     "favorite": false,
     "favoriteOrder": null
@@ -323,6 +363,7 @@
     "id": "namans12-signatext",
     "title": "SignaText",
     "repoUrl": "https://github.com/Namans12/SignaText",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -331,6 +372,7 @@
     "id": "namans12-spotlight",
     "title": "Spotlight",
     "repoUrl": "https://github.com/Namans12/Spotlight",
+    "liveUrl": "https://spotlighthub.vercel.app",
     "status": "done",
     "favorite": false,
     "favoriteOrder": null
@@ -339,6 +381,7 @@
     "id": "namans1201-stellar-voyager",
     "title": "Stellar-Voyager",
     "repoUrl": "https://github.com/namans1201/Stellar-Voyager",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -347,6 +390,7 @@
     "id": "namans12-symbolsight",
     "title": "SymbolSight",
     "repoUrl": "https://github.com/Namans12/SymbolSight",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -355,6 +399,7 @@
     "id": "namans12-tasker",
     "title": "Tasker",
     "repoUrl": "https://github.com/Namans12/Tasker",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -363,6 +408,7 @@
     "id": "namans12-tims",
     "title": "TIMS",
     "repoUrl": "https://github.com/Namans12/TIMS",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -371,6 +417,7 @@
     "id": "namans12-torrent-extractor",
     "title": "torrent-extractor",
     "repoUrl": "https://github.com/Namans12/torrent-extractor",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -379,6 +426,7 @@
     "id": "namans12-tunerpipeline",
     "title": "tunerpipeline",
     "repoUrl": "https://github.com/Namans12/tunerpipeline",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -387,6 +435,7 @@
     "id": "namans12-upgrade-pilot",
     "title": "Upgrade-Pilot",
     "repoUrl": "https://github.com/Namans12/Upgrade-Pilot",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -395,6 +444,7 @@
     "id": "namans12-utube",
     "title": "Utube",
     "repoUrl": "https://github.com/Namans12/Utube",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -403,6 +453,7 @@
     "id": "namans12-videolyzer-dashboard",
     "title": "videolyzer-dashboard",
     "repoUrl": "https://github.com/Namans12/videolyzer-dashboard",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -411,6 +462,7 @@
     "id": "namans12-watch-face",
     "title": "watch-face",
     "repoUrl": "https://github.com/Namans12/watch-face",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -419,6 +471,7 @@
     "id": "namans12-wind-tunnel-agent",
     "title": "Wind-Tunnel-Agent",
     "repoUrl": "https://github.com/Namans12/Wind-Tunnel-Agent",
+    "liveUrl": null,
     "status": "pending",
     "favorite": false,
     "favoriteOrder": null
@@ -427,6 +480,7 @@
     "id": "namans12-wizlight",
     "title": "WizLight",
     "repoUrl": "https://github.com/Namans12/WizLight",
+    "liveUrl": "https://wizlight.vercel.app",
     "status": "done",
     "favorite": false,
     "favoriteOrder": null

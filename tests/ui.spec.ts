@@ -90,6 +90,7 @@ const gitHubRepo = (id: number, name: string, extra: object = {}) => ({
   name,
   html_url: `https://github.com/example/${name}`,
   description: null,
+  homepage: "",
   fork: false,
   archived: false,
   ...extra,
@@ -168,7 +169,6 @@ test.describe("Projects UI", () => {
 
     const tickbox = page.locator('.project-tickbox[data-project-id="invoice-dashboard"]');
     await tickbox.hover();
-    await expect(tickbox).toHaveClass(/project-tickbox--preview/);
     await page.waitForTimeout(250);
 
     const preview = await tickbox.evaluate((element) => {
@@ -244,15 +244,21 @@ test.describe("Projects UI", () => {
       document.querySelector<HTMLInputElement>("#theme-toggle")?.click();
       await new Promise(requestAnimationFrame);
       const transitions = document.getAnimations().filter((animation) => animation instanceof CSSTransition);
+      // The rocket flies after the switch has finished, so it is timed on its own.
+      const rocket = document.querySelector(".spaceship");
+      const isRocket = ({ effect }: Animation) => (effect as KeyframeEffect).target === rocket;
+      const delays = transitions.filter(isRocket).map(({ effect }) => Number(effect?.getComputedTiming().delay));
       const inSwitch = (target?: Element | null) => Boolean(target?.closest(".theme-switch"));
       return {
-        longest: Math.max(...transitions.map(({ effect }) => Number(effect?.getComputedTiming().endTime))),
+        rocketDelay: Math.min(...delays),
+        longest: Math.max(...transitions.filter((animation) => !isRocket(animation)).map(({ effect }) => Number(effect?.getComputedTiming().endTime))),
         outsideSwitch: transitions.filter(({ effect }) => !inSwitch((effect as KeyframeEffect).target)).length,
       };
     });
     expect(result.longest).toBeGreaterThan(0);
     expect(result.longest).toBeLessThanOrEqual(300);
     expect(result.outsideSwitch).toBe(0);
+    expect(result.rocketDelay).toBeGreaterThanOrEqual(result.longest);
   });
 
   test("card labels appear on hover and stay inside the card", async ({ page }) => {
@@ -262,6 +268,7 @@ test.describe("Projects UI", () => {
     for (const [control, label] of [
       [".heart-container", "Add to favorites"],
       [".project-github-link", "Open on GitHub"],
+      [".project-edit-button", "Rename or edit"],
       [".project-tickbox", "Mark as done"],
     ]) {
       const tip = card.locator(`${control} > .tip`);
@@ -282,6 +289,42 @@ test.describe("Projects UI", () => {
       });
       expect(inside).toBe(true);
     }
+  });
+
+  test("repos can be renamed and given a live link from both views", async ({ page }) => {
+    await page.goto("/");
+    const dialog = page.locator("#edit-repo-modal");
+
+    await page.getByRole("button", { name: "Edit Invoice Dashboard" }).click();
+    await expect(dialog.getByLabel("Title")).toBeFocused();
+    await dialog.getByLabel("Title").fill("Billing");
+    await dialog.getByLabel("Live link").fill("not a link");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("valid live link");
+    await dialog.getByLabel("Live link").fill("billing.example.com");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Billing" })).toBeVisible();
+    const liveLink = page.getByRole("link", { name: "Open the live site of Billing" });
+    await expect(liveLink).toHaveAttribute("href", "https://billing.example.com");
+
+    await page.getByRole("button", { name: "Edit Billing" }).click();
+    await dialog.getByLabel("Live link").fill("");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(liveLink).toHaveCount(0);
+
+    await page.locator("#status-toggle").click();
+    await page.getByRole("button", { name: "Edit Music Piper" }).click();
+    await dialog.getByLabel("Title").fill("Piper");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { name: "Piper", exact: true })).toBeVisible();
+  });
+
+  test("the API only accepts web addresses as live links", async ({ request }) => {
+    const response = await request.patch("/api/projects/invoice-dashboard", {
+      data: { liveUrl: "javascript:alert(1)" },
+    });
+    expect(response.status()).toBe(400);
   });
 
   test("the status menu works with the mouse and the keyboard", async ({ page }) => {
@@ -371,7 +414,7 @@ test.describe("Projects UI", () => {
 
   test("repos can be imported from GitHub", async ({ page }) => {
     await mockGitHub(page, [
-      gitHubRepo(1, "alpha", { description: "First repo" }),
+      gitHubRepo(1, "alpha", { description: "First repo", homepage: "alpha.example.com" }),
       gitHubRepo(2, "beta"),
       gitHubRepo(3, "gamma", { fork: true }),
       gitHubRepo(4, "invoice-dashboard", { html_url: "https://github.com/your-username/invoice-dashboard" }),
@@ -401,6 +444,12 @@ test.describe("Projects UI", () => {
 
     await expect(page.locator("#add-project-modal")).toHaveCount(0);
     await expect(page.locator("#project-count")).toHaveText("3 pending · 7 done");
+    await page.locator("#status-toggle").click();
+    await expect(page.getByRole("link", { name: "Open the live site of alpha" })).toHaveAttribute(
+      "href",
+      "https://alpha.example.com"
+    );
+    await expect(page.getByRole("link", { name: /^Open the live site/ })).toHaveCount(1);
 
     await page.locator("#add-project-button").click();
     await expect(page.locator("#github-username-input")).toHaveValue("example");
@@ -437,7 +486,7 @@ test.describe("Projects UI", () => {
     await page.locator("#open-manager-button").click();
 
     const row = page.locator('.project-manager-row[data-project-id="invoice-dashboard"]');
-    await page.getByRole("button", { name: "Edit Invoice Dashboard" }).click();
+    await row.getByRole("button", { name: "Edit Invoice Dashboard" }).click();
     await row.getByLabel("Title").fill("Health Hub");
     await row.getByRole("button", { name: "Save" }).click();
     await expect(row.getByRole("alert")).toContainText("already exists");

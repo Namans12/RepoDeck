@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { fetchPublicRepos } from "../api/github";
 import type { GitHubRepo } from "../api/github";
-import { errorMessage, repoUrlKey } from "../repoUrl";
+import { errorMessage, homepageUrl, repoUrlKey } from "../repoUrl";
 import type { ImportResult, NewProject, Project, ProjectStatus } from "../types";
 import { StatusSelect } from "./StatusSelect";
 
@@ -72,7 +72,12 @@ export const GitHubImport = ({ currentStatus, projects, onImportProjects, onClos
       await onImportProjects(
         (repos ?? [])
           .filter((repo) => selected.has(repo.id))
-          .map((repo) => ({ title: repo.name, repoUrl: repo.html_url, status }))
+          .map((repo) => ({
+            title: repo.name,
+            repoUrl: repo.html_url,
+            liveUrl: homepageUrl(repo.homepage),
+            status,
+          }))
       );
       onClose();
     } catch (nextError) {
