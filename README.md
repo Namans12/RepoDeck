@@ -79,7 +79,7 @@ The import asks GitHub for public repos directly from your browser. For private 
 |---|---|
 | `npm start` | Starts the API and the app |
 | `npm run server` | Starts only the API |
-| `npm run dev` | Starts only the app |
+| `npm run dev` | Starts the API and app for development |
 | `npm run build` | Type-checks and builds for production |
 | `npm run lint` | Runs ESLint |
 | `npm run test:ui` | Runs the Playwright tests |

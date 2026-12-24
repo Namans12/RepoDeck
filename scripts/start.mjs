@@ -5,7 +5,8 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const run = (...args) => spawn(process.execPath, args, { cwd: root, stdio: "inherit" });
 
-const processes = [run("server/server.mjs"), run("node_modules/vite/bin/vite.js", "--open")];
+const viteArgs = ["node_modules/vite/bin/vite.js", ...process.argv.slice(2)];
+const processes = [run("server/server.mjs"), run(...viteArgs)];
 
 let stopping = false;
 const stop = (exitCode) => {

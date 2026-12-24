@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node scripts/start.mjs",
+    "start": "node scripts/start.mjs --open",
     "server": "node server/server.mjs",
-    "dev": "vite",
+    "dev": "node scripts/start.mjs",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "lint": "eslint . --ext .ts,.tsx,.mjs",
