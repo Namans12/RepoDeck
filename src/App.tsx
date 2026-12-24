@@ -3,15 +3,10 @@ import { ProjectCard } from "./components/ProjectCard";
 import { AddProjectModal } from "./components/AddProjectModal";
 import { RepoManagerModal } from "./components/RepoManagerModal";
 import { DoneConfirmModal } from "./components/DoneConfirmModal";
+import { ThemeSwitch } from "./components/ThemeSwitch";
 import { useProjects } from "./hooks/useProjects";
 import { errorMessage } from "./repoUrl";
 import type { Project, ProjectStatus } from "./types";
-
-const cloudImage = "https://i.ibb.co/BKZ5z46/Mediamodifier-Design-Template.png";
-const balloonImage =
-  "https://i.ibb.co/rtvfLkh/kisspng-hot-air-ballooning-hot-air-balloon-festival-flight-balloon-festival-5b0c63bbf3e107-504475381.png";
-const rocketImage =
-  "https://i.ibb.co/LhFzH2X/kisspng-emoji-rocket-spacecraft-text-messaging-clip-art-rocket-5acb92ecc2cf10-049862491523290860798.png";
 
 const sortProjects = (items: Project[]): Project[] =>
   [...items].sort((left, right) => {
@@ -50,20 +45,10 @@ export const App = () => {
     const savedStatus = localStorage.getItem("project-view");
     return savedStatus === "done" || savedStatus === "pending" ? savedStatus : "pending";
   });
-  const [darkMode, setDarkMode] = useState(() => {
-    const savedTheme = localStorage.getItem("theme");
-    return savedTheme ? savedTheme === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
-  });
   const [searchTerm, setSearchTerm] = useState("");
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [managerOpen, setManagerOpen] = useState(false);
   const [pendingDoneProjectId, setPendingDoneProjectId] = useState<string | null>(null);
-
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", darkMode);
-    document.body.classList.toggle("dark", darkMode);
-    localStorage.setItem("theme", darkMode ? "dark" : "light");
-  }, [darkMode]);
 
   useEffect(() => {
     localStorage.setItem("project-view", currentProjectStatus);
@@ -171,30 +156,7 @@ export const App = () => {
     <div className="page-shell">
       <nav className="navbar">
         <div className="brand">RepoDeck</div>
-        <div className="toggle-wrap">
-          <label className="theme-switch" aria-label="Toggle dark mode">
-            <input
-              type="checkbox"
-              id="theme-toggle"
-              role="switch"
-              aria-label="Toggle dark mode"
-              checked={darkMode}
-              onChange={() => setDarkMode((current) => !current)}
-            />
-            <span className="theme-slider round white">
-              <img className="clouds cloud1" src={cloudImage} alt="" />
-              <img className="clouds cloud2" src={cloudImage} alt="" />
-              <span className="night"></span>
-              <img className="balloon" src={balloonImage} alt="" />
-              <span className="star star-1">✦</span>
-              <span className="star star-2">✦</span>
-              <span className="star star-3">✦</span>
-              <span className="star star-4">✦</span>
-              <span className="star star-5">✦</span>
-              <img className="spaceship" src={rocketImage} alt="" />
-            </span>
-          </label>
-        </div>
+        <ThemeSwitch />
       </nav>
 
       <main className="hero">
@@ -204,33 +166,32 @@ export const App = () => {
             <div className="hero-tools">
               <button
                 id="add-project-button"
-                className="add-project-button"
+                className="add-project-button has-tip"
                 type="button"
                 aria-label="Add repos"
-                title="Add repos"
                 onClick={openAddModal}
               >
                 <span className="add-project-button__plus" aria-hidden="true">+</span>
+                <span className="tip tip--below" aria-hidden="true">Add repos</span>
               </button>
               <div className="search-shell">
-                <div className="project-search-container">
+                <div className="project-search-container has-tip">
                   <input
                     type="search"
                     id="project-search-input"
                     className="project-search-input"
                     placeholder="Search repos"
                     aria-label="Search repos"
-                    title="Search repos"
                     value={searchTerm}
                     onChange={(event) => setSearchTerm(event.target.value)}
                   />
                   <div className="project-search-icon" aria-hidden="true">
                     <svg xmlns="http://www.w3.org/2000/svg" className="ionicon" viewBox="0 0 512 512">
-                      <title>Search</title>
                       <path d="M221.09 64a157.09 157.09 0 10157.09 157.09A157.1 157.1 0 00221.09 64z" fill="none" stroke="currentColor" strokeMiterlimit="10" strokeWidth="32" />
                       <path fill="none" stroke="currentColor" strokeLinecap="round" strokeMiterlimit="10" strokeWidth="32" d="M338.29 338.29L448 448" />
                     </svg>
                   </div>
+                  <span className="tip tip--below" aria-hidden="true">Search repos</span>
                 </div>
               </div>
             </div>

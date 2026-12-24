@@ -237,6 +237,91 @@ test.describe("Projects UI", () => {
     await expect(page.locator("#project-manager-list .project-manager-row")).toHaveCount(9);
   });
 
+  test("switching the theme finishes quickly and only animates the switch", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator(".project-card")).toHaveCount(3);
+    const result = await page.evaluate(async () => {
+      document.querySelector<HTMLInputElement>("#theme-toggle")?.click();
+      await new Promise(requestAnimationFrame);
+      const transitions = document.getAnimations().filter((animation) => animation instanceof CSSTransition);
+      const inSwitch = (target?: Element | null) => Boolean(target?.closest(".theme-switch"));
+      return {
+        longest: Math.max(...transitions.map(({ effect }) => Number(effect?.getComputedTiming().endTime))),
+        outsideSwitch: transitions.filter(({ effect }) => !inSwitch((effect as KeyframeEffect).target)).length,
+      };
+    });
+    expect(result.longest).toBeGreaterThan(0);
+    expect(result.longest).toBeLessThanOrEqual(300);
+    expect(result.outsideSwitch).toBe(0);
+  });
+
+  test("card labels appear on hover and stay inside the card", async ({ page }) => {
+    await page.goto("/");
+    await stabilize(page);
+    const card = page.locator('.project-card[data-project-id="invoice-dashboard"]');
+    for (const [control, label] of [
+      [".heart-container", "Add to favorites"],
+      [".project-github-link", "Open on GitHub"],
+      [".project-tickbox", "Mark as done"],
+    ]) {
+      const tip = card.locator(`${control} > .tip`);
+      await expect(tip).toBeHidden();
+      await card.locator(control).hover();
+      await expect(tip).toBeVisible();
+      await expect(tip).toHaveText(label);
+      const inside = await tip.evaluate((element) => {
+        const tipBox = element.getBoundingClientRect();
+        const cardBox = element.closest(".project-card")?.getBoundingClientRect();
+        return (
+          cardBox !== undefined &&
+          tipBox.left >= cardBox.left &&
+          tipBox.right <= cardBox.right &&
+          tipBox.top >= cardBox.top &&
+          tipBox.bottom <= cardBox.bottom
+        );
+      });
+      expect(inside).toBe(true);
+    }
+  });
+
+  test("the status menu works with the mouse and the keyboard", async ({ page }) => {
+    await page.goto("/");
+    await page.locator("#open-manager-button").click();
+    const row = page.locator('.project-manager-row[data-project-id="invoice-dashboard"]');
+    const button = row.locator(".manager-status-select button");
+
+    await button.click();
+    await row.getByRole("option", { name: "Done" }).click();
+    await expect(button).toHaveText("Done");
+    await expect(page.locator("#project-count")).toHaveText("2 pending · 6 done");
+
+    await button.press("ArrowUp");
+    await expect(row.getByRole("option", { name: "Done" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(row.getByRole("listbox")).toBeHidden();
+    await expect(page.locator("#manager-modal")).toBeVisible();
+    await expect(button).toBeFocused();
+
+    await page.keyboard.press("ArrowDown");
+    await expect(row.getByRole("option", { name: "Done" })).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Enter");
+    await expect(button).toHaveText("Pending");
+    await expect(page.locator("#project-count")).toHaveText("3 pending · 5 done");
+  });
+
+  test("the title is filled in from the link until it is typed by hand", async ({ page }) => {
+    await page.goto("/");
+    await openManualForm(page);
+    const title = page.locator("#quick-project-title-input");
+    const link = page.locator("#quick-project-repo-input");
+    await link.pressSequentially("https://github.com/example/my-repo.git");
+    await expect(title).toHaveValue("my-repo");
+    await title.fill("My own title");
+    await link.fill("github.com/example/other");
+    await expect(title).toHaveValue("My own title");
+  });
+
   test("search filters visible cards", async ({ page }) => {
     await page.goto("/");
     await stabilize(page);
@@ -310,7 +395,8 @@ test.describe("Projects UI", () => {
     await page.locator("#select-all-repos").check();
     await expect(page.locator("#add-selected-repos")).toHaveText("Add 3 repos");
     await list.locator("li").nth(2).locator("input").uncheck();
-    await page.locator("#github-status-input").selectOption("done");
+    await page.locator("#github-status-input").click();
+    await page.getByRole("option", { name: "Done" }).click();
     await page.locator("#add-selected-repos").click();
 
     await expect(page.locator("#add-project-modal")).toHaveCount(0);

@@ -14,8 +14,8 @@ const focusableSelector =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * Shows a dialog above the whole page. It renders into <body> because the
- * board's blurred background would otherwise trap the dialog inside the board.
+ * Shows a dialog above the whole page. It renders into <body> so that nothing on
+ * the board can cover it or cut it off.
  */
 export const Modal = ({ id, labelledBy, className, onClose, children }: ModalProps) => {
   const dialogRef = useRef<HTMLElement | null>(null);

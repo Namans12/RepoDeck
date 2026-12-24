@@ -16,5 +16,15 @@ export const repoUrlKey = (repoUrl: string): string => {
   }
 };
 
+/** The last part of a repo link: "repo" for github.com/username/repo. */
+export const repoName = (repoUrl: string): string => {
+  const [, , name = ""] = repoUrl
+    .trim()
+    .replace(/^[a-z][a-z\d+.-]*:\/\//i, "")
+    .split(/[?#]/)[0]
+    .split("/");
+  return name.replace(/\.git$/i, "");
+};
+
 export const errorMessage = (error: unknown, fallback: string): string =>
   error instanceof Error && error.message ? error.message : fallback;

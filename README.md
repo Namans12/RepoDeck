@@ -9,7 +9,7 @@ A board for keeping track of your repositories. Each repo is a card: mark it as 
 ![Four steps: pending repos, adding repos from GitHub, marking it as done, and the finished list](docs/screenshots/flow.jpg)
 
 1. **See what's pending.** The board opens on the last view you used.
-2. **Add repos.** Enter a GitHub username and tick the repos you want, or type one in by hand.
+2. **Add repos.** Enter a GitHub username and tick the repos you want, or paste a link by hand.
 3. **Mark it as done.** Tick the card and confirm.
 4. **Look back.** Flip the switch to see your finished repos.
 

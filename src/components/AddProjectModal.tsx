@@ -1,9 +1,10 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { errorMessage, withProtocol } from "../repoUrl";
+import { errorMessage, repoName, withProtocol } from "../repoUrl";
 import type { ImportResult, NewProject, Project, ProjectStatus } from "../types";
 import { GitHubImport } from "./GitHubImport";
 import { Modal } from "./Modal";
+import { StatusSelect } from "./StatusSelect";
 
 type AddProjectModalProps = {
   currentStatus: ProjectStatus;
@@ -27,6 +28,14 @@ export const AddProjectModal = ({
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const changeRepoUrl = (nextUrl: string) => {
+    // Suggest the repo's name as the title until the title is typed by hand.
+    if (!title || title === repoName(repoUrl)) {
+      setTitle(repoName(nextUrl));
+    }
+    setRepoUrl(nextUrl);
+  };
+
   const saveProject = async (event: FormEvent) => {
     event.preventDefault();
     setError("");
@@ -41,7 +50,7 @@ export const AddProjectModal = ({
   };
 
   return (
-    <Modal id="add-project-modal" labelledBy="add-project-heading" className="form" onClose={onClose}>
+    <Modal id="add-project-modal" labelledBy="add-project-heading" className="form form--add" onClose={onClose}>
       <header className="dialog-header">
         <div>
           <h2 id="add-project-heading">Add repos</h2>
@@ -77,53 +86,48 @@ export const AddProjectModal = ({
       ) : (
         <form id="quick-add-project-form" className="dialog-form" onSubmit={saveProject}>
           <label className="field">
-            Title
-            <input
-              id="quick-project-title-input"
-              type="text"
-              required
-              maxLength={100}
-              autoFocus
-              className="input"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-            />
-          </label>
-          <label className="field">
             Repo link
             <input
               id="quick-project-repo-input"
               type="text"
               inputMode="url"
               autoCapitalize="none"
+              autoComplete="off"
               spellCheck={false}
               required
+              autoFocus
               placeholder="github.com/username/repo"
               className="input"
               value={repoUrl}
-              onChange={(event) => setRepoUrl(event.target.value)}
+              onChange={(event) => changeRepoUrl(event.target.value)}
             />
           </label>
-          <div className="dialog-form__row">
-            <label className="field">
-              Status
-              <select
-                id="quick-project-status-input"
-                className="input"
-                value={status}
-                onChange={(event) => setStatus(event.target.value as ProjectStatus)}
-              >
-                <option value="pending">Pending</option>
-                <option value="done">Done</option>
-              </select>
-            </label>
-            <button type="submit" className="button-confirm" disabled={saving}>
-              Save repo
-            </button>
-          </div>
+          <label className="field">
+            Title
+            <input
+              id="quick-project-title-input"
+              type="text"
+              required
+              maxLength={100}
+              autoComplete="off"
+              placeholder="Filled in from the link"
+              className="input"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+            />
+          </label>
           <p className="modal-feedback" id="quick-manager-feedback" role="alert">
             {error}
           </p>
+          <div className="dialog-footer">
+            <div className="field">
+              Add as
+              <StatusSelect id="quick-project-status-input" label="Add as" value={status} onChange={setStatus} />
+            </div>
+            <button type="submit" className="button-confirm button-confirm--primary" disabled={saving}>
+              Save repo
+            </button>
+          </div>
         </form>
       )}
     </Modal>

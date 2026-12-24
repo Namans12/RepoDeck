@@ -4,6 +4,7 @@ import { fetchPublicRepos } from "../api/github";
 import type { GitHubRepo } from "../api/github";
 import { errorMessage, repoUrlKey } from "../repoUrl";
 import type { ImportResult, NewProject, Project, ProjectStatus } from "../types";
+import { StatusSelect } from "./StatusSelect";
 
 type GitHubImportProps = {
   currentStatus: ProjectStatus;
@@ -104,7 +105,15 @@ export const GitHubImport = ({ currentStatus, projects, onImportProjects, onClos
         </button>
       </form>
 
-      {repos?.length === 0 ? <p className="dialog-empty">This account has no public repos.</p> : null}
+      {repos ? null : (
+        <p className="dialog-empty dialog-empty--fill">
+          {busy === "finding"
+            ? "Looking for public repos…"
+            : "Enter a username to list its public repos, then tick the ones you want. No login needed."}
+        </p>
+      )}
+
+      {repos?.length === 0 ? <p className="dialog-empty dialog-empty--fill">This account has no public repos.</p> : null}
 
       {repos?.length ? (
         <>
@@ -155,19 +164,11 @@ export const GitHubImport = ({ currentStatus, projects, onImportProjects, onClos
             {visibleRepos.length ? null : <li className="dialog-empty">No repos match “{filter.trim()}”.</li>}
           </ul>
 
-          <div className="dialog-form__row">
-            <label className="field">
+          <div className="dialog-footer">
+            <div className="field">
               Add as
-              <select
-                id="github-status-input"
-                className="input"
-                value={status}
-                onChange={(event) => setStatus(event.target.value as ProjectStatus)}
-              >
-                <option value="pending">Pending</option>
-                <option value="done">Done</option>
-              </select>
-            </label>
+              <StatusSelect id="github-status-input" label="Add as" value={status} onChange={setStatus} />
+            </div>
             <button
               id="add-selected-repos"
               type="button"

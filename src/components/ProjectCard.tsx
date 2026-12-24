@@ -27,12 +27,12 @@ export const ProjectCard = ({
 
   return (
     <article
-      className={`project-card card-gradient-${index % 20}${project.favorite ? " project-card--favorite" : ""}`}
+      className={`project-card card-gradient-${index % 8}${project.favorite ? " project-card--favorite" : ""}`}
       data-project-id={project.id}
     >
       <div className="project-card__top">
         <h2>{project.title}</h2>
-        <div title="Favorite" className="heart-container project-favorite-toggle">
+        <div className="heart-container project-favorite-toggle has-tip">
           <input
             id={favoriteId}
             className="checkbox"
@@ -50,22 +50,28 @@ export const ProjectCard = ({
               <path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Z"></path>
             </svg>
           </div>
+          <span className="tip tip--below-end" aria-hidden="true">
+            {project.favorite ? "Remove from favorites" : "Add to favorites"}
+          </span>
         </div>
       </div>
 
       <div className="project-card__actions">
         <a
-          className="project-github-link"
+          className="project-github-link has-tip"
           href={project.repoUrl}
           target="_blank"
           rel="noreferrer noopener"
           aria-label={`Open ${project.title} on GitHub`}
         >
           {githubIcon}
+          <span className="tip tip--right" aria-hidden="true">
+            Open on GitHub
+          </span>
         </a>
         {showDoneToggle ? (
           <label
-            className={`project-tickbox project-tickbox--pending${pendingHoverPreview ? " project-tickbox--preview" : ""}`}
+            className={`project-tickbox project-tickbox--pending has-tip${pendingHoverPreview ? " project-tickbox--preview" : ""}`}
             data-project-id={project.id}
             htmlFor={doneId}
             onMouseEnter={() => setPendingHoverPreview(true)}
@@ -90,6 +96,9 @@ export const ProjectCard = ({
                 <path className="tick-path tick-stroke--long" d="M25 38.5L42 21.5" />
               </svg>
             </div>
+            <span className="tip tip--left" aria-hidden="true">
+              Mark as done
+            </span>
           </label>
         ) : null}
       </div>

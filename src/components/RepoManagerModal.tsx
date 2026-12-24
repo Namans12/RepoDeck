@@ -1,8 +1,9 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { errorMessage, withProtocol } from "../repoUrl";
-import type { Project, ProjectPatch, ProjectStatus } from "../types";
+import type { Project, ProjectPatch } from "../types";
 import { Modal } from "./Modal";
+import { StatusSelect } from "./StatusSelect";
 
 type RepoManagerModalProps = {
   projects: Project[];
@@ -113,22 +114,15 @@ const ManagerRow = ({ project, onUpdateProject, onDeleteProject }: ManagerRowPro
               </button>
             </div>
           ) : (
-            <div className="manager-row-buttons">
-              <select
-                className="manager-status-select button-small"
-                aria-label={`Status of ${project.title}`}
-                data-project-id={project.id}
+            <div className="manager-row-buttons manager-row-buttons--grid">
+              <StatusSelect
+                className="manager-status-select"
+                label={`Status of ${project.title}`}
                 value={project.status}
-                onChange={(event) =>
-                  void run(
-                    onUpdateProject(project.id, { status: event.target.value as ProjectStatus }),
-                    "Unable to change the status."
-                  )
+                onChange={(status) =>
+                  void run(onUpdateProject(project.id, { status }), "Unable to change the status.")
                 }
-              >
-                <option value="pending">Pending</option>
-                <option value="done">Done</option>
-              </select>
+              />
               <label className="check-label">
                 <input
                   className="manager-favorite-input"
