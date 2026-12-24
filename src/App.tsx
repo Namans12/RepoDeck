@@ -203,7 +203,7 @@ export const App = () => {
   return (
     <div className="page-shell">
       <nav className="navbar">
-        <div className="brand">Projects</div>
+        <div className="brand">RepoDeck</div>
         <div className="toggle-wrap">
           <label className="theme-switch" aria-label="Toggle dark mode">
             <input
