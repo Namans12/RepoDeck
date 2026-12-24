@@ -1,188 +1,240 @@
-import { useEffect, useState } from "react";
-import type { Project, ProjectStatus } from "../types";
-
-const githubIcon = (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.41 7.86 10.94.58.11.79-.25.79-.56 0-.27-.01-1.17-.02-2.12-3.2.69-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.35.95.1-.75.4-1.25.72-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.27 1.18-3.07-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.15 1.17a10.9 10.9 0 0 1 5.74 0c2.19-1.48 3.14-1.17 3.14-1.17.63 1.59.24 2.76.12 3.05.73.8 1.18 1.82 1.18 3.07 0 4.41-2.68 5.39-5.24 5.67.41.35.78 1.05.78 2.11 0 1.52-.01 2.75-.01 3.12 0 .31.21.68.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
-  </svg>
-);
+import { useState } from "react";
+import type { FormEvent } from "react";
+import { errorMessage, withProtocol } from "../repoUrl";
+import type { Project, ProjectPatch, ProjectStatus } from "../types";
+import { Modal } from "./Modal";
 
 type RepoManagerModalProps = {
-  open: boolean;
-  currentStatus: ProjectStatus;
   projects: Project[];
-  errorMessage: string;
   onClose: () => void;
-  onCreateProject: (project: { title: string; repoUrl: string; status: ProjectStatus; favorite: boolean }) => Promise<void>;
-  onUpdateProject: (projectId: string, patch: { status?: ProjectStatus; favorite?: boolean }) => Promise<void>;
+  onAddRepos: () => void;
+  onUpdateProject: (projectId: string, patch: ProjectPatch) => Promise<void>;
   onDeleteProject: (projectId: string) => Promise<void>;
-  onClearError: () => void;
 };
 
-export const RepoManagerModal = ({
-  open,
-  currentStatus,
-  projects,
-  errorMessage,
-  onClose,
-  onCreateProject,
-  onUpdateProject,
-  onDeleteProject,
-  onClearError,
-}: RepoManagerModalProps) => {
-  const [title, setTitle] = useState("");
-  const [repoUrl, setRepoUrl] = useState("");
-  const [status, setStatus] = useState<ProjectStatus>(currentStatus);
+type ManagerRowProps = Pick<RepoManagerModalProps, "onUpdateProject" | "onDeleteProject"> & {
+  project: Project;
+};
 
-  useEffect(() => {
-    if (open) {
-      setStatus(currentStatus);
+const ManagerRow = ({ project, onUpdateProject, onDeleteProject }: ManagerRowProps) => {
+  const [mode, setMode] = useState<"view" | "edit" | "delete">("view");
+  const [title, setTitle] = useState(project.title);
+  const [repoUrl, setRepoUrl] = useState(project.repoUrl);
+  const [error, setError] = useState("");
+
+  const run = async (action: Promise<void>, fallback: string): Promise<boolean> => {
+    setError("");
+    try {
+      await action;
+      return true;
+    } catch (nextError) {
+      setError(errorMessage(nextError, fallback));
+      return false;
     }
-  }, [currentStatus, open]);
+  };
 
-  if (!open) {
-    return null;
-  }
+  const showMode = (nextMode: typeof mode) => {
+    setError("");
+    setTitle(project.title);
+    setRepoUrl(project.repoUrl);
+    setMode(nextMode);
+  };
+
+  const saveEdit = async (event: FormEvent) => {
+    event.preventDefault();
+    const saved = await run(
+      onUpdateProject(project.id, { title: title.trim(), repoUrl: withProtocol(repoUrl) }),
+      "Unable to save the changes."
+    );
+    if (saved) {
+      setMode("view");
+    }
+  };
 
   return (
-    <div className="add-project-modal" id="manager-modal">
-      <div className="add-project-modal__backdrop" id="manager-backdrop" onClick={onClose}></div>
-      <section className="form manager-form-shell" aria-labelledby="manager-heading">
-        <div className="manager-dialog__header">
-          <div className="title" id="manager-heading">
-            Repo Manager
-            <br />
-            <span>Store, curate, and move projects across your board</span>
-          </div>
-          <button
-            id="close-manager-button"
-            type="button"
-            className="button-log manager-close-button"
-            aria-label="Close repo manager"
-            onClick={onClose}
-          >
-            ×
-          </button>
-        </div>
-
-        <div className="login-with manager-chip-row" aria-hidden="true">
-          <div className="button-log">★</div>
-          <div className="button-log manager-chip-icon">{githubIcon}</div>
-        </div>
-
-        <form
-          id="add-project-form"
-          className="manager-add-form"
-          onSubmit={async (event) => {
-            event.preventDefault();
-            onClearError();
-            await onCreateProject({
-              title,
-              repoUrl,
-              status,
-              favorite: false,
-            });
-            setTitle("");
-            setRepoUrl("");
-            setStatus(currentStatus);
-          }}
-        >
-          <input
-            id="project-title-input"
-            type="text"
-            required
-            maxLength={100}
-            placeholder="Project title"
-            className="input"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-          />
-          <input
-            id="project-repo-input"
-            type="url"
-            required
-            placeholder="https://github.com/username/repo"
-            className="input"
-            value={repoUrl}
-            onChange={(event) => setRepoUrl(event.target.value)}
-          />
-          <div className="manager-add-row">
-            <select
-              id="project-status-input"
+    <article className="project-manager-row" data-project-id={project.id}>
+      {mode === "edit" ? (
+        <form className="dialog-form manager-edit-form" onSubmit={saveEdit}>
+          <label className="field">
+            Title
+            <input
+              type="text"
+              required
+              maxLength={100}
+              autoFocus
               className="input"
-              value={status}
-              onChange={(event) => setStatus(event.target.value === "done" ? "done" : "pending")}
-            >
-              <option value="pending">Pending</option>
-              <option value="done">Done</option>
-            </select>
-            <button type="submit" className="button-confirm">
-              Save Repo
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+            />
+          </label>
+          <label className="field">
+            Repo link
+            <input
+              type="text"
+              inputMode="url"
+              autoCapitalize="none"
+              spellCheck={false}
+              required
+              className="input"
+              value={repoUrl}
+              onChange={(event) => setRepoUrl(event.target.value)}
+            />
+          </label>
+          <div className="manager-row-buttons">
+            <button type="button" className="button-small" onClick={() => showMode("view")}>
+              Cancel
+            </button>
+            <button type="submit" className="button-small button-confirm--primary">
+              Save
             </button>
           </div>
         </form>
+      ) : (
+        <>
+          <div className="project-manager-row__info">
+            <h3>{project.title}</h3>
+            <a href={project.repoUrl} target="_blank" rel="noreferrer noopener">
+              {project.repoUrl.replace(/^https?:\/\/(www\.)?/, "")}
+            </a>
+          </div>
 
-        <p className="modal-feedback" id="manager-feedback" hidden={!errorMessage}>
-          {errorMessage}
-        </p>
-
-        <div className="project-manager-list" id="project-manager-list">
-          {projects.length ? (
-            projects.map((project) => (
-              <article key={project.id} className="project-manager-row" data-project-id={project.id}>
-                <div className="project-manager-row__info">
-                  <h3>{project.title}</h3>
-                  <a href={project.repoUrl} target="_blank" rel="noreferrer noopener">
-                    {project.repoUrl}
-                  </a>
-                </div>
-                <div className="project-manager-row__actions">
-                  <label>
-                    Status
-                    <select
-                      className="manager-status-select input"
-                      data-project-id={project.id}
-                      value={project.status}
-                      onChange={(event) =>
-                        void onUpdateProject(project.id, {
-                          status: event.target.value === "done" ? "done" : "pending",
-                        })
-                      }
-                    >
-                      <option value="pending">Pending</option>
-                      <option value="done">Done</option>
-                    </select>
-                  </label>
-                  <label className="manager-favorite-toggle">
-                    <input
-                      className="manager-favorite-input"
-                      type="checkbox"
-                      data-project-id={project.id}
-                      checked={project.favorite}
-                      onChange={(event) =>
-                        void onUpdateProject(project.id, {
-                          favorite: event.target.checked,
-                        })
-                      }
-                    />
-                    Favorite
-                  </label>
-                  <button
-                    className="button-confirm manager-delete-button"
-                    type="button"
-                    data-project-id={project.id}
-                    onClick={() => void onDeleteProject(project.id)}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </article>
-            ))
+          {mode === "delete" ? (
+            <div className="manager-row-buttons">
+              <span className="manager-row-question">Remove from your board?</span>
+              <button type="button" className="button-small" autoFocus onClick={() => showMode("view")}>
+                Keep
+              </button>
+              <button
+                type="button"
+                className="button-small button-small--danger manager-confirm-delete"
+                onClick={() => void run(onDeleteProject(project.id), "Unable to remove the repo.")}
+              >
+                Remove
+              </button>
+            </div>
           ) : (
-            <p className="manager-empty-state">No repositories stored yet.</p>
+            <div className="manager-row-buttons">
+              <select
+                className="manager-status-select button-small"
+                aria-label={`Status of ${project.title}`}
+                data-project-id={project.id}
+                value={project.status}
+                onChange={(event) =>
+                  void run(
+                    onUpdateProject(project.id, { status: event.target.value as ProjectStatus }),
+                    "Unable to change the status."
+                  )
+                }
+              >
+                <option value="pending">Pending</option>
+                <option value="done">Done</option>
+              </select>
+              <label className="check-label">
+                <input
+                  className="manager-favorite-input"
+                  type="checkbox"
+                  data-project-id={project.id}
+                  checked={project.favorite}
+                  onChange={(event) =>
+                    void run(
+                      onUpdateProject(project.id, { favorite: event.target.checked }),
+                      "Unable to change the favorite."
+                    )
+                  }
+                />
+                Favorite
+              </label>
+              <button
+                type="button"
+                className="button-small"
+                aria-label={`Edit ${project.title}`}
+                onClick={() => showMode("edit")}
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                className="button-small manager-delete-button"
+                aria-label={`Remove ${project.title}`}
+                data-project-id={project.id}
+                onClick={() => showMode("delete")}
+              >
+                Remove
+              </button>
+            </div>
           )}
+        </>
+      )}
+      {error ? (
+        <p className="modal-feedback" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </article>
+  );
+};
+
+export const RepoManagerModal = ({
+  projects,
+  onClose,
+  onAddRepos,
+  onUpdateProject,
+  onDeleteProject,
+}: RepoManagerModalProps) => {
+  const [filter, setFilter] = useState("");
+  const search = filter.trim().toLowerCase();
+  const visibleProjects = projects.filter((project) =>
+    `${project.title} ${project.repoUrl}`.toLowerCase().includes(search)
+  );
+
+  return (
+    <Modal id="manager-modal" labelledBy="manager-heading" className="form form--wide" onClose={onClose}>
+      <header className="dialog-header">
+        <div>
+          <h2 id="manager-heading">Repo Manager</h2>
+          <p>Edit, move or remove repos</p>
         </div>
-      </section>
-    </div>
+        <button
+          id="close-manager-button"
+          type="button"
+          className="button-log"
+          aria-label="Close repo manager"
+          onClick={onClose}
+        >
+          ×
+        </button>
+      </header>
+
+      <div className="manager-toolbar">
+        <input
+          id="manager-filter"
+          type="search"
+          className="input"
+          placeholder="Filter repos"
+          aria-label="Filter repos"
+          value={filter}
+          onChange={(event) => setFilter(event.target.value)}
+        />
+        <button type="button" className="button-confirm" id="manager-add-button" onClick={onAddRepos}>
+          Add repos
+        </button>
+      </div>
+
+      <div className="dialog-scroll project-manager-list" id="project-manager-list">
+        {visibleProjects.map((project) => (
+          <ManagerRow
+            key={project.id}
+            project={project}
+            onUpdateProject={onUpdateProject}
+            onDeleteProject={onDeleteProject}
+          />
+        ))}
+        {visibleProjects.length ? null : (
+          <p className="dialog-empty">
+            {projects.length ? `No repos match “${filter.trim()}”.` : "There's nothing on your board yet."}
+          </p>
+        )}
+      </div>
+    </Modal>
   );
 };

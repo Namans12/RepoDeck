@@ -9,10 +9,11 @@ export type Project = {
   favoriteOrder: number | null;
 };
 
-export type ProjectInput = {
-  title: string;
-  repoUrl: string;
-  status: ProjectStatus;
-  favorite: boolean;
-  favoriteOrder?: number | null;
+export type NewProject = Pick<Project, "title" | "repoUrl" | "status">;
+
+export type ProjectPatch = Partial<Pick<Project, "title" | "repoUrl" | "status" | "favorite">>;
+
+export type ImportResult = {
+  added: number;
+  skipped: number;
 };

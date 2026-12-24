@@ -4,6 +4,7 @@ import { AddProjectModal } from "./components/AddProjectModal";
 import { RepoManagerModal } from "./components/RepoManagerModal";
 import { DoneConfirmModal } from "./components/DoneConfirmModal";
 import { useProjects } from "./hooks/useProjects";
+import { errorMessage } from "./repoUrl";
 import type { Project, ProjectStatus } from "./types";
 
 const cloudImage = "https://i.ibb.co/BKZ5z46/Mediamodifier-Design-Template.png";
@@ -11,17 +12,6 @@ const balloonImage =
   "https://i.ibb.co/rtvfLkh/kisspng-hot-air-ballooning-hot-air-balloon-festival-flight-balloon-festival-5b0c63bbf3e107-504475381.png";
 const rocketImage =
   "https://i.ibb.co/LhFzH2X/kisspng-emoji-rocket-spacecraft-text-messaging-clip-art-rocket-5acb92ecc2cf10-049862491523290860798.png";
-
-const normalizeRepoUrl = (value: string): string =>
-  value.trim().match(/^https?:\/\//i) ? value.trim() : `https://${value.trim()}`;
-
-const normalizeTitleKey = (value: string) => value.trim().toLocaleLowerCase();
-
-const normalizeRepoUrlKey = (value: string) => {
-  const parsed = new URL(normalizeRepoUrl(value));
-  const normalizedPath = parsed.pathname.replace(/\/+$/, "").toLocaleLowerCase() || "/";
-  return `${parsed.hostname.toLocaleLowerCase()}${normalizedPath}${parsed.search.toLocaleLowerCase()}`;
-};
 
 const sortProjects = (items: Project[]): Project[] =>
   [...items].sort((left, right) => {
@@ -41,21 +31,33 @@ const sortProjects = (items: Project[]): Project[] =>
   });
 
 export const App = () => {
-  const { projects, loading, error, setError, createProject, updateProject, deleteProject } = useProjects();
+  const {
+    projects,
+    loading,
+    loadFailed,
+    error,
+    setError,
+    refreshProjects,
+    createProject,
+    importProjects,
+    updateProject,
+    deleteProject,
+  } = useProjects();
   const projectGridRef = useRef<HTMLElement | null>(null);
-  const previousCardPositionsRef = useRef<Map<string, DOMRect>>(new Map());
+  const previousCardPositionsRef = useRef<Map<string, { left: number; top: number }>>(new Map());
   const reorderCleanupTimersRef = useRef<Map<HTMLElement, number>>(new Map());
   const [currentProjectStatus, setCurrentProjectStatus] = useState<ProjectStatus>(() => {
     const savedStatus = localStorage.getItem("project-view");
     return savedStatus === "done" || savedStatus === "pending" ? savedStatus : "pending";
   });
-  const [darkMode, setDarkMode] = useState(() => localStorage.getItem("theme") === "dark");
+  const [darkMode, setDarkMode] = useState(() => {
+    const savedTheme = localStorage.getItem("theme");
+    return savedTheme ? savedTheme === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+  });
   const [searchTerm, setSearchTerm] = useState("");
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [managerOpen, setManagerOpen] = useState(false);
   const [pendingDoneProjectId, setPendingDoneProjectId] = useState<string | null>(null);
-  const [addError, setAddError] = useState("");
-  const [managerError, setManagerError] = useState("");
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", darkMode);
@@ -67,58 +69,18 @@ export const App = () => {
     localStorage.setItem("project-view", currentProjectStatus);
   }, [currentProjectStatus]);
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        if (pendingDoneProjectId) {
-          setPendingDoneProjectId(null);
-          return;
-        }
+  const updateFromCard = (projectId: string, patch: { favorite?: boolean; status?: ProjectStatus }) =>
+    updateProject(projectId, patch).catch((nextError) => setError(errorMessage(nextError, "Unable to update the repo.")));
 
-        if (managerOpen) {
-          setManagerOpen(false);
-          return;
-        }
-
-        if (addModalOpen) {
-          setAddModalOpen(false);
-        }
-      }
-    };
-
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [addModalOpen, managerOpen, pendingDoneProjectId]);
-
-  const handleCreateProject = async (project: { title: string; repoUrl: string; status: ProjectStatus; favorite: boolean }) => {
-    const normalizedRepoUrl = normalizeRepoUrl(project.repoUrl);
-    const hasConflict = projects.some((existingProject) =>
-      normalizeTitleKey(existingProject.title) === normalizeTitleKey(project.title) ||
-      normalizeRepoUrlKey(existingProject.repoUrl) === normalizeRepoUrlKey(normalizedRepoUrl)
-    );
-
-    if (hasConflict) {
-      throw new Error("Project title or repo URL already exists.");
-    }
-
-    await createProject({
-      ...project,
-      repoUrl: normalizedRepoUrl,
-    });
-  };
-
-  const visibleProjects = sortProjects(projects).filter((project) => {
-    if (project.status !== currentProjectStatus) {
-      return false;
-    }
-
-    const normalizedSearch = searchTerm.trim().toLowerCase();
-    if (!normalizedSearch) {
-      return true;
-    }
-
-    return project.title.toLowerCase().includes(normalizedSearch);
-  });
+  const normalizedSearch = searchTerm.trim().toLowerCase();
+  const matchingProjects = sortProjects(projects).filter((project) =>
+    project.title.toLowerCase().includes(normalizedSearch)
+  );
+  const visibleProjects = matchingProjects.filter((project) => project.status === currentProjectStatus);
+  const otherMatches = matchingProjects.length - visibleProjects.length;
+  const otherStatus: ProjectStatus = currentProjectStatus === "done" ? "pending" : "done";
+  const doneCount = projects.filter((project) => project.status === "done").length;
+  const pendingDoneProject = projects.find((project) => project.id === pendingDoneProjectId);
   const visibleProjectOrderKey = visibleProjects.map((project) => project.id).join("|");
 
   useLayoutEffect(() => {
@@ -127,13 +89,16 @@ export const App = () => {
       return;
     }
 
+    // Measured from the grid, so scrolling between two changes doesn't count as movement.
+    const gridRect = grid.getBoundingClientRect();
     const cards = Array.from(grid.querySelectorAll<HTMLElement>(".project-card[data-project-id]"));
-    const nextPositions = new Map<string, DOMRect>();
+    const nextPositions = new Map<string, { left: number; top: number }>();
 
     for (const card of cards) {
       const projectId = card.dataset.projectId;
       if (projectId) {
-        nextPositions.set(projectId, card.getBoundingClientRect());
+        const cardRect = card.getBoundingClientRect();
+        nextPositions.set(projectId, { left: cardRect.left - gridRect.left, top: cardRect.top - gridRect.top });
       }
     }
 
@@ -197,8 +162,10 @@ export const App = () => {
     []
   );
 
-  const apiMessage =
-    error ?? (loading ? "Loading repositories..." : "");
+  const openAddModal = () => {
+    setManagerOpen(false);
+    setAddModalOpen(true);
+  };
 
   return (
     <div className="page-shell">
@@ -215,16 +182,16 @@ export const App = () => {
               onChange={() => setDarkMode((current) => !current)}
             />
             <span className="theme-slider round white">
-              <img className="clouds cloud1" src={cloudImage} alt="Cloud layer one" />
-              <img className="clouds cloud2" src={cloudImage} alt="Cloud layer two" />
+              <img className="clouds cloud1" src={cloudImage} alt="" />
+              <img className="clouds cloud2" src={cloudImage} alt="" />
               <span className="night"></span>
-              <img className="balloon" src={balloonImage} alt="Hot air balloon" />
+              <img className="balloon" src={balloonImage} alt="" />
               <span className="star star-1">✦</span>
               <span className="star star-2">✦</span>
               <span className="star star-3">✦</span>
               <span className="star star-4">✦</span>
               <span className="star star-5">✦</span>
-              <img className="spaceship" src={rocketImage} alt="Rocket" />
+              <img className="spaceship" src={rocketImage} alt="" />
             </span>
           </label>
         </div>
@@ -239,23 +206,21 @@ export const App = () => {
                 id="add-project-button"
                 className="add-project-button"
                 type="button"
-                aria-label="Add project card"
-                onClick={() => {
-                  setAddError("");
-                  setAddModalOpen(true);
-                }}
+                aria-label="Add repos"
+                title="Add repos"
+                onClick={openAddModal}
               >
                 <span className="add-project-button__plus" aria-hidden="true">+</span>
               </button>
               <div className="search-shell">
                 <div className="project-search-container">
                   <input
-                    type="text"
-                    name="text"
+                    type="search"
                     id="project-search-input"
                     className="project-search-input"
-                    required
-                    placeholder="Type to search..."
+                    placeholder="Search repos"
+                    aria-label="Search repos"
+                    title="Search repos"
                     value={searchTerm}
                     onChange={(event) => setSearchTerm(event.target.value)}
                   />
@@ -317,108 +282,100 @@ export const App = () => {
           </label>
         </div>
 
-        <p className="status-banner" id="api-status" hidden={!apiMessage}>
-          {apiMessage}
-        </p>
+        <div className="board-bar">
+          <p id="project-count">
+            {loading || loadFailed ? "" : `${projects.length - doneCount} pending · ${doneCount} done`}
+          </p>
+          <button
+            id="open-manager-button"
+            className="repo-manager-button"
+            type="button"
+            onClick={() => setManagerOpen(true)}
+          >
+            Repo Manager
+          </button>
+        </div>
 
-        <section ref={projectGridRef} className={`project-grid${loading ? " is-updating" : ""}`} id="project-grid" aria-label="Project cards">
-          {loading ? (
-            <p className="empty-state">Loading repositories...</p>
-          ) : visibleProjects.length ? (
-            visibleProjects.map((project, index) => (
-              <ProjectCard
-                key={project.id}
-                index={index}
-                project={project}
-                onFavoriteChange={(projectId, favorite) =>
-                  void updateProject(projectId, { favorite }).catch((nextError) =>
-                    setError(nextError instanceof Error ? nextError.message : "Unable to favorite project.")
-                  )
-                }
-                onRequestDone={setPendingDoneProjectId}
-              />
-            ))
-          ) : (
-            <p className="empty-state">No projects match this view right now.</p>
+        {error ? (
+          <div className="status-banner" id="api-status" role="alert">
+            <span>{error}</span>
+            <button type="button" onClick={() => (loadFailed ? void refreshProjects() : setError(null))}>
+              {loadFailed ? "Try again" : "Dismiss"}
+            </button>
+          </div>
+        ) : null}
+
+        <section ref={projectGridRef} className="project-grid" id="project-grid" aria-label="Repos" aria-busy={loading}>
+          {visibleProjects.map((project, index) => (
+            <ProjectCard
+              key={project.id}
+              index={index}
+              project={project}
+              onFavoriteChange={(projectId, favorite) => void updateFromCard(projectId, { favorite })}
+              onRequestDone={setPendingDoneProjectId}
+            />
+          ))}
+          {visibleProjects.length || (loadFailed && !projects.length) ? null : (
+            <div className="empty-state">
+              {loading ? (
+                <p>Loading your repos…</p>
+              ) : !projects.length ? (
+                <>
+                  <p>Your board is empty. Add your first repos to get started.</p>
+                  <button type="button" onClick={openAddModal}>
+                    Add repos
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p>
+                    {normalizedSearch
+                      ? `No ${currentProjectStatus} repos match “${searchTerm.trim()}”.`
+                      : currentProjectStatus === "pending"
+                        ? "Nothing pending. Everything on your board is done."
+                        : "Nothing done yet. Tick a pending repo when you finish it."}
+                  </p>
+                  {otherMatches ? (
+                    <button type="button" onClick={() => setCurrentProjectStatus(otherStatus)}>
+                      Show {otherMatches} {otherStatus}
+                    </button>
+                  ) : null}
+                </>
+              )}
+            </div>
           )}
         </section>
 
-        <button
-          id="open-manager-button"
-          className="repo-manager-fab"
-          type="button"
-          aria-label="Open repo manager"
-          onClick={() => {
-            setManagerError("");
-            setManagerOpen(true);
-          }}
-        >
-          Repo Manager
-        </button>
+        {addModalOpen ? (
+          <AddProjectModal
+            currentStatus={currentProjectStatus}
+            projects={projects}
+            onClose={() => setAddModalOpen(false)}
+            onCreateProject={createProject}
+            onImportProjects={importProjects}
+          />
+        ) : null}
 
-        <AddProjectModal
-          open={addModalOpen}
-          currentStatus={currentProjectStatus}
-          errorMessage={addError}
-          onClose={() => setAddModalOpen(false)}
-          onClearError={() => setAddError("")}
-          onCreateProject={async (project) => {
-            try {
-              await handleCreateProject(project);
-            } catch (nextError) {
-              setAddError(nextError instanceof Error ? nextError.message : "Unable to save project.");
-              throw nextError;
-            }
-          }}
-        />
+        {managerOpen ? (
+          <RepoManagerModal
+            projects={sortProjects(projects)}
+            onClose={() => setManagerOpen(false)}
+            onAddRepos={openAddModal}
+            onUpdateProject={updateProject}
+            onDeleteProject={deleteProject}
+          />
+        ) : null}
 
-        <RepoManagerModal
-          open={managerOpen}
-          currentStatus={currentProjectStatus}
-          projects={sortProjects(projects)}
-          errorMessage={managerError}
-          onClose={() => setManagerOpen(false)}
-          onClearError={() => setManagerError("")}
-          onCreateProject={async (project) => {
-            try {
-              await handleCreateProject(project);
-            } catch (nextError) {
-              setManagerError(nextError instanceof Error ? nextError.message : "Unable to save project.");
-              throw nextError;
-            }
-          }}
-          onUpdateProject={async (projectId, patch) => {
-            try {
-              await updateProject(projectId, patch);
-            } catch (nextError) {
-              setManagerError(nextError instanceof Error ? nextError.message : "Unable to update project.");
-            }
-          }}
-          onDeleteProject={async (projectId) => {
-            try {
-              await deleteProject(projectId);
-            } catch (nextError) {
-              setManagerError(nextError instanceof Error ? nextError.message : "Unable to delete project.");
-            }
-          }}
-        />
-
-        <DoneConfirmModal
-          open={Boolean(pendingDoneProjectId)}
-          onCancel={() => setPendingDoneProjectId(null)}
-          onConfirm={() => {
-            if (!pendingDoneProjectId) {
-              return;
-            }
-
-            void updateProject(pendingDoneProjectId, { status: "done" })
-              .then(() => setPendingDoneProjectId(null))
-              .catch((nextError) => {
-                setError(nextError instanceof Error ? nextError.message : "Unable to update project.");
-                setPendingDoneProjectId(null);
-              });
-          }}
-        />
+        {pendingDoneProject ? (
+          <DoneConfirmModal
+            title={pendingDoneProject.title}
+            onCancel={() => setPendingDoneProjectId(null)}
+            onConfirm={() => {
+              setPendingDoneProjectId(null);
+              void updateFromCard(pendingDoneProject.id, { status: "done" });
+            }}
+          />
+        ) : null}
       </main>
     </div>
   );

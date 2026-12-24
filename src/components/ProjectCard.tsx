@@ -37,6 +37,7 @@ export const ProjectCard = ({
             id={favoriteId}
             className="checkbox"
             type="checkbox"
+            aria-label={`Favorite ${project.title}`}
             data-project-id={project.id}
             checked={project.favorite}
             onChange={(event) => onFavoriteChange(project.id, event.target.checked)}
@@ -77,6 +78,7 @@ export const ProjectCard = ({
             <input
               id={doneId}
               type="checkbox"
+              aria-label={`Mark ${project.title} as done`}
               checked={false}
               onChange={() => {
                 onRequestDone(project.id);

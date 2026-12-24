@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { writeFile } from "node:fs/promises";
+import type { Page } from "@playwright/test";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const seedProjects = [
@@ -69,18 +70,41 @@ const seedProjects = [
   },
 ];
 
-const dataFile = path.join(process.cwd(), "server", "data", "projects.json");
+const dataFile = process.env.REPODECK_TEST_DATA ?? "";
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
-async function resetProjects() {
-  await writeFile(dataFile, `${JSON.stringify(seedProjects, null, 2)}\n`, "utf8");
+async function resetProjects(projects: object[] = seedProjects) {
+  await mkdir(path.dirname(dataFile), { recursive: true });
+  await writeFile(dataFile, JSON.stringify(projects), "utf8");
 }
 
-async function stabilize(page) {
+async function stabilize(page: Page) {
   await page.waitForLoadState("domcontentloaded");
   await expect(page.locator("#project-grid")).toBeVisible();
   await page.waitForTimeout(300);
+}
+
+const gitHubRepo = (id: number, name: string, extra: object = {}) => ({
+  id,
+  name,
+  html_url: `https://github.com/example/${name}`,
+  description: null,
+  fork: false,
+  archived: false,
+  ...extra,
+});
+
+async function mockGitHub(page: Page, repos: object[]) {
+  await page.route("https://api.github.com/users/example/repos*", (route) => {
+    const pageNumber = Number(new URL(route.request().url()).searchParams.get("page"));
+    return route.fulfill({ json: repos.slice((pageNumber - 1) * 100, pageNumber * 100) });
+  });
+}
+
+async function openManualForm(page: Page) {
+  await page.locator("#add-project-button").click();
+  await page.getByRole("button", { name: "By hand" }).click();
 }
 
 test.beforeEach(async () => {
@@ -194,19 +218,23 @@ test.describe("Projects UI", () => {
     await expect(page.locator("#manager-modal")).toBeVisible();
   });
 
-  test("projects created from plus flow appear in repo manager", async ({ page }) => {
+  test("a repo added by hand appears on the board and in the manager", async ({ page }) => {
     await page.goto("/");
     await stabilize(page);
 
-    await page.locator("#add-project-button").click();
+    await openManualForm(page);
     await page.locator("#quick-project-title-input").fill("Fresh Repo");
-    await page.locator("#quick-project-repo-input").fill("https://github.com/example/fresh-repo");
-    await page.locator("#quick-add-project-form").getByRole("button", { name: "Save Repo" }).click();
-    await stabilize(page);
+    await page.locator("#quick-project-repo-input").fill("github.com/example/fresh-repo");
+    await page.getByRole("button", { name: "Save repo" }).click();
+    await expect(page.locator("#add-project-modal")).toHaveCount(0);
+    await expect(page.locator(".project-card")).toHaveCount(4);
+    await expect(page.getByRole("link", { name: "Open Fresh Repo on GitHub" })).toHaveAttribute(
+      "href",
+      "https://github.com/example/fresh-repo"
+    );
 
     await page.locator("#open-manager-button").click();
     await expect(page.locator("#project-manager-list .project-manager-row")).toHaveCount(9);
-    await expect(page.locator("#project-manager-list")).toContainText("Fresh Repo");
   });
 
   test("search filters visible cards", async ({ page }) => {
@@ -233,20 +261,196 @@ test.describe("Projects UI", () => {
     await expect(page.locator(".project-card")).toContainText("Invoice Dashboard");
   });
 
-  test("cannot create duplicate project titles or repo urls ignoring case", async ({ page }) => {
+  test("duplicate titles and repo links are rejected", async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+    await page.goto("/");
+    await stabilize(page);
+
+    await openManualForm(page);
+    await page.locator("#quick-project-title-input").fill("invoice dashboard");
+    await page.locator("#quick-project-repo-input").fill("https://github.com/example/new-project");
+    await page.getByRole("button", { name: "Save repo" }).click();
+    await expect(page.locator("#quick-manager-feedback")).toContainText("already exists");
+
+    await page.locator("#quick-project-title-input").fill("Fresh Project");
+    await page.locator("#quick-project-repo-input").fill("https://github.com/YOUR-USERNAME/INVOICE-DASHBOARD.git/");
+    await page.getByRole("button", { name: "Save repo" }).click();
+    await expect(page.locator("#quick-manager-feedback")).toContainText("repo link already exists");
+
+    await page.locator("#quick-project-repo-input").fill("not a link");
+    await page.getByRole("button", { name: "Save repo" }).click();
+    await expect(page.locator("#quick-manager-feedback")).toContainText("valid repo link");
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("repos can be imported from GitHub", async ({ page }) => {
+    await mockGitHub(page, [
+      gitHubRepo(1, "alpha", { description: "First repo" }),
+      gitHubRepo(2, "beta"),
+      gitHubRepo(3, "gamma", { fork: true }),
+      gitHubRepo(4, "invoice-dashboard", { html_url: "https://github.com/your-username/invoice-dashboard" }),
+    ]);
     await page.goto("/");
     await stabilize(page);
 
     await page.locator("#add-project-button").click();
-    await page.locator("#quick-project-title-input").fill("invoice dashboard");
-    await page.locator("#quick-project-repo-input").fill("https://github.com/example/new-project");
-    await page.locator("#quick-add-project-form").getByRole("button", { name: "Save Repo" }).click();
-    await expect(page.locator("#quick-manager-feedback")).toContainText("already exists");
+    await page.locator("#github-username-input").fill("@example");
+    await page.getByRole("button", { name: "Find repos" }).click();
 
-    await page.locator("#quick-project-title-input").fill("Fresh Project");
-    await page.locator("#quick-project-repo-input").fill("https://github.com/YOUR-USERNAME/INVOICE-DASHBOARD/");
-    await page.locator("#quick-add-project-form").getByRole("button", { name: "Save Repo" }).click();
-    await expect(page.locator("#quick-manager-feedback")).toContainText("already exists");
+    const list = page.locator("#github-repo-list");
+    await expect(list.locator("li")).toHaveCount(4);
+    await expect(list.locator("li").nth(3)).toContainText("On your board");
+    await expect(list.locator("li").nth(3).locator("input")).toBeDisabled();
+
+    await page.locator("#github-repo-filter").fill("first");
+    await expect(list.locator("li")).toHaveCount(1);
+    await page.locator("#github-repo-filter").fill("");
+
+    await page.locator("#select-all-repos").check();
+    await expect(page.locator("#add-selected-repos")).toHaveText("Add 3 repos");
+    await list.locator("li").nth(2).locator("input").uncheck();
+    await page.locator("#github-status-input").selectOption("done");
+    await page.locator("#add-selected-repos").click();
+
+    await expect(page.locator("#add-project-modal")).toHaveCount(0);
+    await expect(page.locator("#project-count")).toHaveText("3 pending · 7 done");
+
+    await page.locator("#add-project-button").click();
+    await expect(page.locator("#github-username-input")).toHaveValue("example");
+  });
+
+  test("imports every page of a long GitHub account", async ({ page }) => {
+    await mockGitHub(
+      page,
+      Array.from({ length: 130 }, (_, index) => gitHubRepo(index + 1, `repo-${index + 1}`))
+    );
+    await page.goto("/");
+    await page.locator("#add-project-button").click();
+    await page.locator("#github-username-input").fill("example");
+    await page.getByRole("button", { name: "Find repos" }).click();
+    await expect(page.locator("#github-repo-list li")).toHaveCount(130);
+  });
+
+  test("explains an unknown GitHub user and a reached limit", async ({ page }) => {
+    let status = 404;
+    await page.route("https://api.github.com/**", (route) => route.fulfill({ status, json: {} }));
+    await page.goto("/");
+    await page.locator("#add-project-button").click();
+    await page.locator("#github-username-input").fill("nobody-here");
+    await page.getByRole("button", { name: "Find repos" }).click();
+    await expect(page.locator("#github-import-feedback")).toContainText('no user called "nobody-here"');
+
+    status = 403;
+    await page.getByRole("button", { name: "Find repos" }).click();
+    await expect(page.locator("#github-import-feedback")).toContainText("limit for lookups has been reached");
+  });
+
+  test("repos can be edited in the manager", async ({ page }) => {
+    await page.goto("/");
+    await page.locator("#open-manager-button").click();
+
+    const row = page.locator('.project-manager-row[data-project-id="invoice-dashboard"]');
+    await page.getByRole("button", { name: "Edit Invoice Dashboard" }).click();
+    await row.getByLabel("Title").fill("Health Hub");
+    await row.getByRole("button", { name: "Save" }).click();
+    await expect(row.getByRole("alert")).toContainText("already exists");
+
+    await row.getByLabel("Title").fill("Billing");
+    await row.getByLabel("Repo link").fill("github.com/example/billing");
+    await row.getByRole("button", { name: "Save" }).click();
+    await expect(row.getByRole("heading")).toHaveText("Billing");
+    await expect(row.getByRole("link")).toHaveAttribute("href", "https://github.com/example/billing");
+  });
+
+  test("removing a repo asks first", async ({ page }) => {
+    await page.goto("/");
+    await page.locator("#open-manager-button").click();
+
+    const row = page.locator('.project-manager-row[data-project-id="invoice-dashboard"]');
+    await page.getByRole("button", { name: "Remove Invoice Dashboard" }).click();
+    await row.getByRole("button", { name: "Keep" }).click();
+    await expect(page.locator(".project-manager-row")).toHaveCount(8);
+
+    await page.getByRole("button", { name: "Remove Invoice Dashboard" }).click();
+    await row.locator(".manager-confirm-delete").click();
+    await expect(page.locator(".project-manager-row")).toHaveCount(7);
+  });
+
+  for (const size of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 667 },
+  ]) {
+    test(`dialogs fit the screen at ${size.width}px`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.goto("/");
+      await stabilize(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+      await page.locator("#open-manager-button").click();
+      await expect(page.locator("#manager-heading")).toBeInViewport({ ratio: 1 });
+      await expect(page.locator("#manager-add-button")).toBeInViewport({ ratio: 1 });
+      const backdrop = await page.locator(".modal__backdrop").boundingBox();
+      expect(backdrop?.y).toBe(0);
+      expect(backdrop?.height).toBe(size.height);
+
+      await page.locator("#manager-add-button").click();
+      await expect(page.locator("#manager-modal")).toHaveCount(0);
+      await expect(page.locator("#add-project-heading")).toBeInViewport({ ratio: 1 });
+      await expect(page.locator("#github-username-input")).toBeFocused();
+      await page.getByRole("button", { name: "By hand" }).click();
+      await expect(page.getByRole("button", { name: "Save repo" })).toBeInViewport({ ratio: 1 });
+    });
+  }
+
+  test("closing a dialog returns focus to the button that opened it", async ({ page }) => {
+    await page.goto("/");
+    await stabilize(page);
+    await page.locator("#open-manager-button").click();
+    await page.keyboard.press("Shift+Tab");
+    await expect(page.locator("#manager-modal :focus")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#open-manager-button")).toBeFocused();
+  });
+
+  test("an empty board offers to add repos", async ({ page }) => {
+    await resetProjects([]);
+    await page.goto("/");
+    await page.locator(".empty-state").getByRole("button", { name: "Add repos" }).click();
+    await expect(page.locator("#add-project-modal")).toBeVisible();
+  });
+
+  test("search points to matches in the other view", async ({ page }) => {
+    await page.goto("/");
+    await page.locator("#project-search-input").fill("music");
+    await expect(page.locator(".empty-state")).toContainText("No pending repos match “music”.");
+    await page.getByRole("button", { name: "Show 1 done" }).click();
+    await expect(page.locator(".project-card")).toContainText("Music Piper");
+  });
+
+  test("a stopped API is explained and can be retried", async ({ page }) => {
+    let down = true;
+    await page.route("**/api/projects", (route) => (down ? route.abort() : route.continue()));
+    await page.goto("/");
+    await expect(page.locator("#api-status")).toContainText("Can't reach the RepoDeck API");
+    down = false;
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.locator(".project-card")).toHaveCount(3);
+    await expect(page.locator("#api-status")).toHaveCount(0);
+  });
+
+  test("the API keeps every change made at the same time", async ({ request }) => {
+    await Promise.all(
+      seedProjects.map(({ id }) => request.patch(`/api/projects/${id}`, { data: { favorite: true } }))
+    );
+    const saved = JSON.parse(await readFile(dataFile, "utf8")) as { favorite: boolean; favoriteOrder: number }[];
+    expect(saved.every((project) => project.favorite)).toBe(true);
+    expect(new Set(saved.map((project) => project.favoriteOrder)).size).toBe(seedProjects.length);
+  });
+
+  test("the API refuses changes that aren't JSON", async ({ request }) => {
+    const response = await request.post("/api/projects", { headers: { "Content-Type": "text/plain" }, data: "{}" });
+    expect(response.status()).toBe(415);
   });
 
   test("favorites are ordered by like time", async ({ page }) => {

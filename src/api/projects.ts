@@ -1,25 +1,22 @@
-import type { Project, ProjectInput } from "../types";
+import type { ImportResult, NewProject, Project, ProjectPatch } from "../types";
 
-const apiBaseUrl =
-  (globalThis as typeof globalThis & { __PROJECT_API_BASE__?: string }).__PROJECT_API_BASE__ ??
-  "http://localhost:3001/api";
+const unreachable = "Can't reach the RepoDeck API. Start it with npm start, then try again.";
 
-const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
-  const response = await fetch(`${apiBaseUrl}${path}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
-    },
-    ...init,
-  });
-
-  if (!response.ok) {
-    const message = await response.text();
-    throw new Error(message || `Request failed with status ${response.status}`);
+const request = async <T>(path: string, method = "GET", body?: unknown): Promise<T> => {
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new Error(unreachable);
   }
 
-  if (response.status === 204) {
-    return undefined as T;
+  if (!response.ok) {
+    // An empty error comes from Vite's proxy when the API isn't running.
+    throw new Error((await response.text()) || unreachable);
   }
 
   return (await response.json()) as T;
@@ -27,18 +24,9 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
 
 export const projectApi = {
   fetchProjects: () => request<Project[]>("/projects"),
-  createProject: (project: ProjectInput) =>
-    request<Project>("/projects", {
-      method: "POST",
-      body: JSON.stringify(project),
-    }),
-  updateProject: (id: string, patch: Partial<ProjectInput>) =>
-    request<Project>(`/projects/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(patch),
-    }),
-  deleteProject: (id: string) =>
-    request<{ success: true }>(`/projects/${id}`, {
-      method: "DELETE",
-    }),
+  createProject: (project: NewProject) => request<Project>("/projects", "POST", project),
+  importProjects: (projects: NewProject[]) => request<ImportResult>("/projects/import", "POST", { projects }),
+  updateProject: (id: string, patch: ProjectPatch) =>
+    request<Project>(`/projects/${encodeURIComponent(id)}`, "PATCH", patch),
+  deleteProject: (id: string) => request<{ success: true }>(`/projects/${encodeURIComponent(id)}`, "DELETE"),
 };

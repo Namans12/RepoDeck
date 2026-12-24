@@ -1,19 +1,26 @@
 import { createServer } from "node:http";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const dataDir = path.join(__dirname, "data");
-const dataFile = path.join(dataDir, "projects.json");
-const port = Number(process.env.PORT ?? 3001);
+const dataFile = process.env.REPODECK_DATA
+  ? path.resolve(process.env.REPODECK_DATA)
+  : path.join(__dirname, "data", "projects.json");
+const port = Number(process.env.API_PORT ?? 3001);
+const maxTitleLength = 100;
+
+class RequestError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
 
 const sendJson = (response, statusCode, payload) => {
   response.writeHead(statusCode, {
     "Content-Type": "application/json; charset=utf-8",
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET,POST,PATCH,DELETE,OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
   });
   response.end(JSON.stringify(payload));
 };
@@ -21,9 +28,6 @@ const sendJson = (response, statusCode, payload) => {
 const sendText = (response, statusCode, message) => {
   response.writeHead(statusCode, {
     "Content-Type": "text/plain; charset=utf-8",
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET,POST,PATCH,DELETE,OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
   });
   response.end(message);
 };
@@ -43,108 +47,25 @@ const normalizeProject = (project) => {
       ? project.favoriteOrder
       : null;
 
-  if (!id || !title || !repoUrl || !status) {
+  if (!id || !title || !isRepoUrl(repoUrl) || !status) {
     return null;
   }
 
   return { id, title, repoUrl, status, favorite, favoriteOrder };
 };
 
-const ensureDataFile = async () => {
-  await mkdir(dataDir, { recursive: true });
-
-  try {
-    await readFile(dataFile, "utf8");
-  } catch {
-    await writeFile(
-      dataFile,
-      JSON.stringify(
-        [
-          {
-            id: "video-analyzer",
-            title: "Video Analyzer",
-            repoUrl: "https://github.com/Namans12/4K-Videolyzer-2.git",
-            status: "done",
-            favorite: false,
-            favoriteOrder: null,
-          },
-          {
-            id: "music-piper",
-            title: "Music Piper",
-            repoUrl: "https://github.com/Namans12/musicpipeline--best.git",
-            status: "done",
-            favorite: false,
-            favoriteOrder: null,
-          },
-          {
-            id: "water-blogger",
-            title: "Water Blogger",
-            repoUrl: "https://github.com/Namans12/water-logger.git",
-            status: "done",
-            favorite: false,
-            favoriteOrder: null,
-          },
-          {
-            id: "health-hub",
-            title: "Health Hub",
-            repoUrl: "https://github.com/Namans12/health-hub.git",
-            status: "done",
-            favorite: false,
-            favoriteOrder: null,
-          },
-          {
-            id: "watcher",
-            title: "Watcher",
-            repoUrl: "https://github.com/Namans12/watchlist.git",
-            status: "done",
-            favorite: false,
-            favoriteOrder: null,
-          },
-          {
-            id: "invoice-dashboard",
-            title: "Invoice Dashboard",
-            repoUrl: "https://github.com/your-username/invoice-dashboard",
-            status: "pending",
-            favorite: false,
-            favoriteOrder: null,
-          },
-          {
-            id: "cli-repo-reporter",
-            title: "CLI Repo Reporter",
-            repoUrl: "https://github.com/your-username/repo-reporter",
-            status: "pending",
-            favorite: false,
-            favoriteOrder: null,
-          },
-          {
-            id: "changelog-generator",
-            title: "Changelog Generator",
-            repoUrl: "https://github.com/your-username/changelog-generator",
-            status: "pending",
-            favorite: false,
-            favoriteOrder: null,
-          },
-          {
-            id: "docs-search-agent",
-            title: "Docs Search Agent",
-            repoUrl: "https://github.com/your-username/docs-search-agent",
-            status: "pending",
-            favorite: false,
-            favoriteOrder: null,
-          },
-        ],
-        null,
-        2
-      )
-    );
-  }
-};
-
 const readProjects = async () => {
-  await ensureDataFile();
-  const raw = await readFile(dataFile, "utf8");
-  const parsed = JSON.parse(raw);
+  let raw;
+  try {
+    raw = await readFile(dataFile, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      return [];
+    }
+    throw error;
+  }
 
+  const parsed = JSON.parse(raw);
   if (!Array.isArray(parsed)) {
     throw new Error("Projects data file must contain an array.");
   }
@@ -152,18 +73,36 @@ const readProjects = async () => {
   return parsed.map(normalizeProject).filter(Boolean);
 };
 
+// Write to a temporary file first so a crash can't leave a half-written list.
 const writeProjects = async (projects) => {
-  await writeFile(dataFile, `${JSON.stringify(projects, null, 2)}\n`, "utf8");
+  await mkdir(path.dirname(dataFile), { recursive: true });
+  const temporaryFile = `${dataFile}.tmp`;
+  await writeFile(temporaryFile, `${JSON.stringify(projects, null, 2)}\n`, "utf8");
+  await rename(temporaryFile, dataFile);
+};
+
+// Changes run one at a time so two quick edits can't overwrite each other.
+let lastChange = Promise.resolve();
+const changeProjects = (change) => {
+  const result = lastChange.then(async () => {
+    const projects = await readProjects();
+    const value = await change(projects);
+    await writeProjects(projects);
+    return value;
+  });
+  lastChange = result.catch(() => {});
+  return result;
 };
 
 const readBody = async (request) =>
   new Promise((resolve, reject) => {
     let body = "";
+    request.setEncoding("utf8");
 
     request.on("data", (chunk) => {
       body += chunk;
       if (body.length > 1_000_000) {
-        reject(new Error("Request body too large."));
+        reject(new RequestError(413, "Request body too large."));
       }
     });
 
@@ -172,11 +111,27 @@ const readBody = async (request) =>
   });
 
 const parsePayload = async (request) => {
-  const raw = await readBody(request);
-  return raw ? JSON.parse(raw) : {};
+  // Requiring JSON stops other websites from changing the list with a plain form post.
+  if (!request.headers["content-type"]?.startsWith("application/json")) {
+    throw new RequestError(415, "Send the request as application/json.");
+  }
+
+  let payload;
+  try {
+    payload = JSON.parse(await readBody(request));
+  } catch (error) {
+    throw error instanceof RequestError ? error : new RequestError(400, "The request isn't valid JSON.");
+  }
+
+  if (!payload || typeof payload !== "object") {
+    throw new RequestError(400, "The request isn't valid JSON.");
+  }
+  return payload;
 };
 
-const validateRepoUrl = (repoUrl) => {
+const isStatus = (value) => value === "done" || value === "pending";
+
+const isRepoUrl = (repoUrl) => {
   try {
     const parsed = new URL(repoUrl);
     return parsed.protocol === "http:" || parsed.protocol === "https:";
@@ -185,168 +140,208 @@ const validateRepoUrl = (repoUrl) => {
   }
 };
 
-const normalizeTitleKey = (title) => title.trim().toLocaleLowerCase();
+const titleKey = (title) => title.trim().toLowerCase();
 
-const normalizeRepoUrlKey = (repoUrl) => {
+// Keep in step with repoUrlKey in src/repoUrl.ts.
+const repoUrlKey = (repoUrl) => {
   const parsed = new URL(repoUrl.trim());
-  const normalizedPath = parsed.pathname.replace(/\/+$/, "").toLocaleLowerCase() || "/";
-  const normalizedSearch = parsed.search.toLocaleLowerCase();
-  return `${parsed.hostname.toLocaleLowerCase()}${normalizedPath}${normalizedSearch}`;
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+  const repoPath = parsed.pathname.toLowerCase().replace(/\/+$/, "").replace(/\.git$/, "");
+  return `${host}${repoPath}${parsed.search.toLowerCase()}`;
 };
 
-const projectConflicts = (projects, { title, repoUrl }, ignoreId = null) =>
-  projects.find((project) => {
-    if (ignoreId && project.id === ignoreId) {
-      return false;
+const hasTitle = (projects, title, ignoreId) =>
+  projects.some((project) => project.id !== ignoreId && titleKey(project.title) === titleKey(title));
+
+const hasRepoUrl = (projects, repoUrl, ignoreId) =>
+  projects.some((project) => project.id !== ignoreId && repoUrlKey(project.repoUrl) === repoUrlKey(repoUrl));
+
+const checkTitle = (title) => {
+  if (typeof title !== "string" || !title.trim()) {
+    throw new RequestError(400, "Enter a title.");
+  }
+  if (title.trim().length > maxTitleLength) {
+    throw new RequestError(400, `Keep the title under ${maxTitleLength} characters.`);
+  }
+  return title.trim();
+};
+
+const checkRepoUrl = (repoUrl) => {
+  if (typeof repoUrl !== "string" || !isRepoUrl(repoUrl.trim())) {
+    throw new RequestError(400, "Enter a valid repo link, such as https://github.com/username/repo.");
+  }
+  return repoUrl.trim();
+};
+
+const checkStatus = (status) => {
+  if (!isStatus(status)) {
+    throw new RequestError(400, "Status must be pending or done.");
+  }
+  return status;
+};
+
+const checkConflicts = (projects, { title, repoUrl }, ignoreId) => {
+  if (hasTitle(projects, title, ignoreId)) {
+    throw new RequestError(409, `A repo called "${title}" already exists on your board.`);
+  }
+  if (hasRepoUrl(projects, repoUrl, ignoreId)) {
+    throw new RequestError(409, "That repo link already exists on your board.");
+  }
+};
+
+const nextFavoriteOrder = (projects) =>
+  Math.max(0, ...projects.map((project) => project.favoriteOrder ?? 0)) + 1;
+
+const createProject = ({ title, repoUrl, status, favorite = false, favoriteOrder = null }) => ({
+  id: `repo-${randomUUID()}`,
+  title,
+  repoUrl,
+  status,
+  favorite,
+  favoriteOrder,
+});
+
+const addProject = (payload) => {
+  const title = checkTitle(payload.title);
+  const repoUrl = checkRepoUrl(payload.repoUrl);
+  const status = checkStatus(payload.status);
+  const favorite = payload.favorite === true;
+
+  return changeProjects((projects) => {
+    checkConflicts(projects, { title, repoUrl });
+    const project = createProject({
+      title,
+      repoUrl,
+      status,
+      favorite,
+      favoriteOrder: favorite ? nextFavoriteOrder(projects) : null,
+    });
+    projects.push(project);
+    return project;
+  });
+};
+
+// Adds many repos at once. Repos already on the board are skipped, and a repo
+// whose name is taken by a different one is saved as "owner/name".
+const importProjects = (payload) => {
+  if (!Array.isArray(payload.projects) || !payload.projects.length) {
+    throw new RequestError(400, "Choose at least one repo to add.");
+  }
+
+  const incoming = payload.projects.map((project) => ({
+    title: checkTitle(project?.title),
+    repoUrl: checkRepoUrl(project?.repoUrl),
+    status: checkStatus(project?.status),
+  }));
+
+  return changeProjects((projects) => {
+    const added = [];
+    for (const { title, repoUrl, status } of incoming) {
+      if (hasRepoUrl(projects, repoUrl)) {
+        continue;
+      }
+
+      const fullName = new URL(repoUrl).pathname.replace(/^\/+|\/+$/g, "");
+      const freeTitle = hasTitle(projects, title) ? fullName : title;
+      if (hasTitle(projects, freeTitle)) {
+        continue;
+      }
+
+      const project = createProject({ title: freeTitle, repoUrl, status });
+      projects.push(project);
+      added.push(project);
+    }
+    return { added: added.length, skipped: incoming.length - added.length };
+  });
+};
+
+const findProject = (projects, id) => {
+  const index = projects.findIndex((project) => project.id === id);
+  if (index === -1) {
+    throw new RequestError(404, "That repo is no longer on your board.");
+  }
+  return index;
+};
+
+const updateProject = (id, payload) =>
+  changeProjects((projects) => {
+    const index = findProject(projects, id);
+    const project = { ...projects[index] };
+
+    if ("title" in payload) {
+      project.title = checkTitle(payload.title);
+    }
+    if ("repoUrl" in payload) {
+      project.repoUrl = checkRepoUrl(payload.repoUrl);
+    }
+    if ("title" in payload || "repoUrl" in payload) {
+      checkConflicts(projects, project, id);
+    }
+    if ("status" in payload) {
+      project.status = checkStatus(payload.status);
+    }
+    if (typeof payload.favorite === "boolean") {
+      project.favorite = payload.favorite;
+      project.favoriteOrder = payload.favorite ? project.favoriteOrder ?? nextFavoriteOrder(projects) : null;
     }
 
-    return (
-      normalizeTitleKey(project.title) === normalizeTitleKey(title) ||
-      normalizeRepoUrlKey(project.repoUrl) === normalizeRepoUrlKey(repoUrl)
-    );
+    projects[index] = project;
+    return project;
   });
 
-const getNextFavoriteOrder = (projects) =>
-  projects.reduce((max, project) => {
-    if (typeof project.favoriteOrder === "number" && project.favoriteOrder > max) {
-      return project.favoriteOrder;
-    }
-
-    return max;
-  }, 0) + 1;
-
-const createId = () => `repo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+const deleteProject = (id) =>
+  changeProjects((projects) => {
+    projects.splice(findProject(projects, id), 1);
+    return { success: true };
+  });
 
 const server = createServer(async (request, response) => {
-  if (!request.url || !request.method) {
-    sendText(response, 400, "Invalid request.");
-    return;
-  }
-
-  if (request.method === "OPTIONS") {
-    response.writeHead(204, {
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET,POST,PATCH,DELETE,OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
-    });
-    response.end();
-    return;
-  }
-
-  const url = new URL(request.url, `http://localhost:${port}`);
-
   try {
-    if (request.method === "GET" && url.pathname === "/api/projects") {
+    const { pathname } = new URL(request.url, `http://localhost:${port}`);
+    const { method } = request;
+
+    if (pathname === "/api/projects" && method === "GET") {
       sendJson(response, 200, await readProjects());
       return;
     }
-
-    if (request.method === "POST" && url.pathname === "/api/projects") {
-      const payload = await parsePayload(request);
-      const title = typeof payload.title === "string" ? payload.title.trim() : "";
-      const repoUrl = typeof payload.repoUrl === "string" ? payload.repoUrl.trim() : "";
-      const status = payload.status === "done" ? "done" : payload.status === "pending" ? "pending" : null;
-      const favorite = typeof payload.favorite === "boolean" ? payload.favorite : false;
-
-      if (!title || !repoUrl || !status) {
-        sendText(response, 400, "title, repoUrl and status are required.");
-        return;
-      }
-
-      if (!validateRepoUrl(repoUrl)) {
-        sendText(response, 400, "repoUrl must be a valid http or https URL.");
-        return;
-      }
-
-      const projects = await readProjects();
-      if (projectConflicts(projects, { title, repoUrl })) {
-        sendText(response, 400, "Project title or repo URL already exists.");
-        return;
-      }
-
-      const nextProject = {
-        id: createId(),
-        title,
-        repoUrl,
-        status,
-        favorite,
-        favoriteOrder: favorite ? getNextFavoriteOrder(projects) : null,
-      };
-      projects.push(nextProject);
-      await writeProjects(projects);
-      sendJson(response, 201, nextProject);
+    if (pathname === "/api/projects" && method === "POST") {
+      sendJson(response, 201, await addProject(await parsePayload(request)));
+      return;
+    }
+    if (pathname === "/api/projects/import" && method === "POST") {
+      sendJson(response, 200, await importProjects(await parsePayload(request)));
       return;
     }
 
-    if (url.pathname.startsWith("/api/projects/")) {
-      const projectId = decodeURIComponent(url.pathname.replace("/api/projects/", ""));
-      const projects = await readProjects();
-      const projectIndex = projects.findIndex((project) => project.id === projectId);
-
-      if (projectIndex === -1) {
-        sendText(response, 404, "Project not found.");
-        return;
-      }
-
-      if (request.method === "PATCH") {
-        const payload = await parsePayload(request);
-        const nextProject = { ...projects[projectIndex] };
-        let nextTitle = nextProject.title;
-        let nextRepoUrl = nextProject.repoUrl;
-
-        if (typeof payload.title === "string" && payload.title.trim()) {
-          nextTitle = payload.title.trim();
-        }
-
-        if (typeof payload.repoUrl === "string" && payload.repoUrl.trim()) {
-          if (!validateRepoUrl(payload.repoUrl.trim())) {
-            sendText(response, 400, "repoUrl must be a valid http or https URL.");
-            return;
-          }
-
-          nextRepoUrl = payload.repoUrl.trim();
-        }
-
-        const conflict = projectConflicts(projects, { title: nextTitle, repoUrl: nextRepoUrl }, nextProject.id);
-        if (conflict) {
-          sendText(response, 400, "Project title or repo URL already exists.");
-          return;
-        }
-
-        nextProject.title = nextTitle;
-        nextProject.repoUrl = nextRepoUrl;
-
-        if (payload.status === "done" || payload.status === "pending") {
-          nextProject.status = payload.status;
-        }
-
-        if (typeof payload.favorite === "boolean") {
-          nextProject.favorite = payload.favorite;
-          nextProject.favoriteOrder = payload.favorite
-            ? nextProject.favoriteOrder ?? getNextFavoriteOrder(projects)
-            : null;
-        }
-
-        projects[projectIndex] = nextProject;
-        await writeProjects(projects);
-        sendJson(response, 200, nextProject);
-        return;
-      }
-
-      if (request.method === "DELETE") {
-        projects.splice(projectIndex, 1);
-        await writeProjects(projects);
-        sendJson(response, 200, { success: true });
-        return;
-      }
+    const id = pathname.match(/^\/api\/projects\/([^/]+)$/)?.[1];
+    if (id && method === "PATCH") {
+      sendJson(response, 200, await updateProject(decodeURIComponent(id), await parsePayload(request)));
+      return;
+    }
+    if (id && method === "DELETE") {
+      sendJson(response, 200, await deleteProject(decodeURIComponent(id)));
+      return;
     }
 
     sendText(response, 404, "Route not found.");
   } catch (error) {
-    sendText(response, 500, error instanceof Error ? error.message : "Unknown server error.");
+    if (!(error instanceof RequestError)) {
+      console.error(error);
+    }
+    sendText(response, error.status ?? 500, error instanceof RequestError ? error.message : "RepoDeck couldn't read or save your repos.");
   }
 });
 
-server.listen(port, () => {
-  console.log(`Repo API server listening on http://localhost:${port}`);
+server.on("error", (error) => {
+  console.error(
+    error.code === "EADDRINUSE"
+      ? `Port ${port} is already in use. RepoDeck may already be running, or set API_PORT to another number.`
+      : error
+  );
+  process.exit(1);
+});
+
+// Only this computer can reach the API.
+server.listen(port, "127.0.0.1", () => {
+  console.log(`RepoDeck API listening on http://localhost:${port}`);
 });

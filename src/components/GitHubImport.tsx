@@ -1,0 +1,189 @@
+import { useState } from "react";
+import type { FormEvent } from "react";
+import { fetchPublicRepos } from "../api/github";
+import type { GitHubRepo } from "../api/github";
+import { errorMessage, repoUrlKey } from "../repoUrl";
+import type { ImportResult, NewProject, Project, ProjectStatus } from "../types";
+
+type GitHubImportProps = {
+  currentStatus: ProjectStatus;
+  projects: Project[];
+  onImportProjects: (projects: NewProject[]) => Promise<ImportResult>;
+  onClose: () => void;
+};
+
+const repoCount = (count: number) => `${count} ${count === 1 ? "repo" : "repos"}`;
+
+export const GitHubImport = ({ currentStatus, projects, onImportProjects, onClose }: GitHubImportProps) => {
+  const [username, setUsername] = useState(() => localStorage.getItem("github-username") ?? "");
+  const [repos, setRepos] = useState<GitHubRepo[] | null>(null);
+  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
+  const [filter, setFilter] = useState("");
+  const [status, setStatus] = useState<ProjectStatus>(currentStatus);
+  const [busy, setBusy] = useState<"finding" | "adding" | null>(null);
+  const [error, setError] = useState("");
+
+  const onBoard = new Set(projects.map((project) => repoUrlKey(project.repoUrl)));
+  const isOnBoard = (repo: GitHubRepo) => onBoard.has(repoUrlKey(repo.html_url));
+
+  const search = filter.trim().toLowerCase();
+  // Repos that can still be added come first; each group stays in GitHub's order.
+  const visibleRepos = (repos ?? [])
+    .filter((repo) => `${repo.name} ${repo.description ?? ""}`.toLowerCase().includes(search))
+    .sort((left, right) => Number(isOnBoard(left)) - Number(isOnBoard(right)));
+  const selectableRepos = visibleRepos.filter((repo) => !isOnBoard(repo));
+  const allSelected = selectableRepos.length > 0 && selectableRepos.every((repo) => selected.has(repo.id));
+
+  const setRepoSelection = (reposToChange: GitHubRepo[], select: boolean) => {
+    const next = new Set(selected);
+    for (const repo of reposToChange) {
+      if (select) {
+        next.add(repo.id);
+      } else {
+        next.delete(repo.id);
+      }
+    }
+    setSelected(next);
+  };
+
+  const findRepos = async (event: FormEvent) => {
+    event.preventDefault();
+    const name = username.trim().replace(/^@/, "");
+    setError("");
+    setRepos(null);
+    setSelected(new Set());
+    setFilter("");
+    setBusy("finding");
+    try {
+      setRepos(await fetchPublicRepos(name));
+      localStorage.setItem("github-username", name);
+    } catch (nextError) {
+      setError(errorMessage(nextError, "Unable to list those repos."));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const addRepos = async () => {
+    setError("");
+    setBusy("adding");
+    try {
+      await onImportProjects(
+        (repos ?? [])
+          .filter((repo) => selected.has(repo.id))
+          .map((repo) => ({ title: repo.name, repoUrl: repo.html_url, status }))
+      );
+      onClose();
+    } catch (nextError) {
+      setError(errorMessage(nextError, "Unable to add those repos."));
+      setBusy(null);
+    }
+  };
+
+  return (
+    <>
+      <form className="dialog-form__row" id="github-import-form" onSubmit={findRepos}>
+        <label className="field">
+          GitHub username
+          <input
+            id="github-username-input"
+            type="text"
+            required
+            autoFocus
+            data-autofocus
+            autoCapitalize="none"
+            autoComplete="off"
+            spellCheck={false}
+            className="input"
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+          />
+        </label>
+        <button type="submit" className="button-confirm" disabled={busy !== null}>
+          {busy === "finding" ? "Finding…" : "Find repos"}
+        </button>
+      </form>
+
+      {repos?.length === 0 ? <p className="dialog-empty">This account has no public repos.</p> : null}
+
+      {repos?.length ? (
+        <>
+          <div className="import-toolbar">
+            <label className="check-label">
+              <input
+                id="select-all-repos"
+                type="checkbox"
+                checked={allSelected}
+                disabled={!selectableRepos.length}
+                onChange={(event) => setRepoSelection(selectableRepos, event.target.checked)}
+              />
+              Select all
+            </label>
+            <input
+              id="github-repo-filter"
+              type="search"
+              className="input"
+              placeholder="Filter repos"
+              aria-label="Filter repos"
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+            />
+          </div>
+
+          <ul className="dialog-scroll import-list" id="github-repo-list">
+            {visibleRepos.map((repo) => {
+              const added = isOnBoard(repo);
+              const note = added ? "On your board" : repo.archived ? "Archived" : repo.fork ? "Fork" : "";
+              return (
+                <li key={repo.id}>
+                  <label className={`import-row${added ? " import-row--added" : ""}`}>
+                    <input
+                      type="checkbox"
+                      checked={added || selected.has(repo.id)}
+                      disabled={added}
+                      onChange={(event) => setRepoSelection([repo], event.target.checked)}
+                    />
+                    <span className="import-row__text">
+                      <strong>{repo.name}</strong>
+                      {repo.description ? <span>{repo.description}</span> : null}
+                    </span>
+                    {note ? <span className="import-row__note">{note}</span> : null}
+                  </label>
+                </li>
+              );
+            })}
+            {visibleRepos.length ? null : <li className="dialog-empty">No repos match “{filter.trim()}”.</li>}
+          </ul>
+
+          <div className="dialog-form__row">
+            <label className="field">
+              Add as
+              <select
+                id="github-status-input"
+                className="input"
+                value={status}
+                onChange={(event) => setStatus(event.target.value as ProjectStatus)}
+              >
+                <option value="pending">Pending</option>
+                <option value="done">Done</option>
+              </select>
+            </label>
+            <button
+              id="add-selected-repos"
+              type="button"
+              className="button-confirm button-confirm--primary"
+              disabled={!selected.size || busy !== null}
+              onClick={() => void addRepos()}
+            >
+              {selected.size ? `Add ${repoCount(selected.size)}` : "Add repos"}
+            </button>
+          </div>
+        </>
+      ) : null}
+
+      <p className="modal-feedback" id="github-import-feedback" role="alert">
+        {error}
+      </p>
+    </>
+  );
+};
