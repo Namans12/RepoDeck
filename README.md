@@ -1,105 +1,95 @@
-# togglepage
+# RepoDeck
 
-A minimal project showcase page built in vanilla TypeScript — no framework, no runtime dependencies.
+A board for keeping track of your repositories. Each repo is a card: mark it as pending or done, favourite the ones that matter, and open it on GitHub in one click.
 
-> **Note:** the previous README described this as *"a project manager for github for locally managing repos by user"*. The code does not do that. There is no GitHub integration and no repository management — it is a static showcase page. If the repo manager is what you intended to build, this is the starting shell for it.
+![The RepoDeck board showing pending repos as coloured cards](docs/screenshots/board.jpg)
 
-## Overview
+## How it flows
 
-A single page listing projects from a typed array. The entire application is one TypeScript file plus a stylesheet; the build is Vite with nothing else in the dependency tree.
+![Four steps: pending repos, adding a repo, marking it as done, and the finished list](docs/screenshots/flow.jpg)
 
-Its interest is the tooling rather than the output: Playwright UI tests, strict type-checking, and a combined `validate` gate are all wired up for a page with no runtime dependencies at all.
+1. **See what's pending.** The board opens on the last view you used.
+2. **Add a repo.** Give it a title, a link and a status.
+3. **Mark it as done.** Tick the card and confirm.
+4. **Look back.** Flip the switch to see your finished repos.
 
 ## Features
 
-- Project list rendered from a typed `Project[]`
-- Zero runtime dependencies — no React, no framework
-- Playwright UI testing
-- ESLint + TypeScript strict checking
-- Single `validate` script gating lint, types, and tests together
+- **Favourites.** Liked repos move to the front, in the order you liked them.
+- **Search.** Filters the cards as you type.
+- **Repo manager.** Change the status or favourite of any repo, or delete it, from one list.
+- **No duplicates.** A title or link that's already on the board is rejected.
+- **Light and dark.** Your theme is remembered between visits.
 
-## Tech Stack
+![The finished repos in dark mode](docs/screenshots/dark.jpg)
 
-TypeScript 5.4 · Vite 5 · Playwright 1.59 · ESLint 8 + `@typescript-eslint` 8
+## Run it locally
 
-Everything is a dev dependency. The shipped bundle is compiled TypeScript and CSS.
-
-## Prerequisites
-
-- Node.js 18+ and npm
-
-## Installation
+You need Node.js 18 or later.
 
 ```bash
-git clone https://github.com/Namans12/projects-web.git
-cd projects-web
+git clone https://github.com/Namans12/RepoDeck.git
+cd RepoDeck
 npm install
-npx playwright install    # only if running UI tests
 ```
 
-## Usage
+Then start the API and the app in two terminals:
+
+```bash
+npm run server
+```
 
 ```bash
 npm run dev
 ```
 
-| Command | Does |
+Open the address that `npm run dev` prints, usually `http://localhost:5173`.
+
+The board starts with sample repos. Add your own from the **+** button and remove the samples in the repo manager.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["React app"] -->|"fetch"| B["Node API<br/>localhost:3001"]
+    B -->|"read and write"| C["server/data/projects.json"]
+```
+
+RepoDeck runs entirely on your machine. The API uses only Node's built-in modules and saves to one JSON file, so there's no database or account to set up. It stores the links you add and doesn't connect to the GitHub API.
+
+| Request | What it does |
 |---|---|
-| `npm run dev` | Vite dev server |
-| `npm run build` | Type-check then build |
-| `npm run preview` | Serve the build |
-| `npm run lint` | ESLint |
-| `npm run type-check` | `tsc --noEmit` |
-| `npm run test:ui` | Playwright tests |
-| `npm run validate` | lint + type-check + tests — the full gate |
-| `npm run ai` | Runs `ai-dev.js` (see below) |
+| `GET /api/projects` | Lists every repo |
+| `POST /api/projects` | Adds a repo |
+| `PATCH /api/projects/:id` | Updates a repo |
+| `DELETE /api/projects/:id` | Removes a repo |
 
-## Editing the project list
+**Built with** React 19, TypeScript, Vite, Node.js and Playwright.
 
-Projects are defined at the top of [`src/main.ts`](src/main.ts):
+## Commands
 
-```ts
-type Project = {
-  id: string
-  title: string
-  description: string
-}
-```
-
-The committed entries are placeholders — *"Featured Build"*, *"UI Experiment"*, *"Next Release"* — with instructional copy rather than real content. Replace them with actual projects.
-
-## Project Structure
-
-```
-src/
-  main.ts          the entire application — project data and rendering
-  styles.css
-index.html
-ai-dev.js          AI-assisted development runner
-AI_AGENTS.md       multi-role agent prompt definitions
-AI_RULES.md        constraints for AI-assisted edits
-AI_WORKFLOW.md     the intended workflow
-```
-
-## AI-assisted development
-
-This repo carries an AI-assisted workflow: [`AI_AGENTS.md`](AI_AGENTS.md) defines internal roles (planner and others) for a model to adopt, [`AI_RULES.md`](AI_RULES.md) sets constraints, and [`AI_WORKFLOW.md`](AI_WORKFLOW.md) describes the process. `npm run ai` invokes `ai-dev.js`.
-
-This scaffolding is independent of the page itself and is arguably the more transferable part of the repository.
-
-## Branches
-
-| Branch | Date | Ahead | Contents |
-|---|---|---|---|
-| `master` *(default)* | 2026-06-15 | — | Vanilla-TypeScript showcase page |
-| `Improved` | 2026-04-18 | +3 | Migration plus gradient styling — `grad.css`, `gradients.css`; 23 files, +3385/−286 |
-| `Improved2` | 2026-05-12 | **+4** | Everything in `Improved` plus further changes — 43 files, +6276/−288. Also carries `graphify-out/` knowledge-graph chunks and a `.graphify_python` marker |
-
-`Improved2` is the head. Both branches predate `master`'s last commit by calendar date but are ahead of it in commits — they were developed in parallel and never merged.
-
-## Related Repositories
-
-| Repo | Relationship |
+| Command | What it does |
 |---|---|
-| [`projects-library`](https://github.com/Namans12/projects-library) | Similar name, genuinely different — a React 19 scroll-driven project wall. The two share only config files |
-| [`github-profiler`](https://github.com/Namans12/github-profiler) | **Actually does** what this README used to claim — a local-first Next.js app for managing GitHub data and local git repos |
+| `npm run server` | Starts the API |
+| `npm run dev` | Starts the app |
+| `npm run build` | Type-checks and builds for production |
+| `npm run lint` | Runs ESLint |
+| `npm run test:ui` | Runs the Playwright tests |
+
+Run `npx playwright install chromium` once before the tests, and stop the API and app first, because the tests start their own.
+
+> **The tests replace `server/data/projects.json` with sample data.** Back it up first if you've added your own repos.
+
+## Where things are
+
+| Path | Contents |
+|---|---|
+| [`src/App.tsx`](src/App.tsx) | The board, search and theme |
+| [`src/components/`](src/components) | Cards and dialogs |
+| [`src/hooks/useProjects.ts`](src/hooks/useProjects.ts) | Loading and saving repos |
+| [`server/server.mjs`](server/server.mjs) | The API |
+| [`tests/ui.spec.ts`](tests/ui.spec.ts) | UI tests |
+
+## Status
+
+RepoDeck works as a local tool and isn't hosted anywhere. No further features are planned.
