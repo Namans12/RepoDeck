@@ -958,7 +958,7 @@ body:not(.dark) .project-card--favorite {
 
 /* The rocket takes off once the knob has arrived, and is simply gone when switching back. */
 #theme-toggle:checked + .theme-slider .spaceship {
-  transition: transform 1.9s cubic-bezier(0.4, 0.2, 0.6, 0.8) 0.32s, opacity 0.15s ease 0.32s;
+  transition: transform 1.2s cubic-bezier(0.4, 0.2, 0.6, 0.8) 0.32s, opacity 0.15s ease 0.32s;
   opacity: 1;
   transform: translateY(-26px) translateX(12px);
 }
