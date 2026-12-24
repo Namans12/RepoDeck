@@ -7,7 +7,7 @@ const seedProjects = [
   {
     id: "video-analyzer",
     title: "Video Analyzer",
-    repoUrl: "https://github.com/Namans12/4K-Videolyzer-2.git",
+    repoUrl: "https://github.com/example/video-analyzer.git",
     status: "done",
     favorite: false,
     favoriteOrder: null,
@@ -15,7 +15,7 @@ const seedProjects = [
   {
     id: "music-piper",
     title: "Music Piper",
-    repoUrl: "https://github.com/Namans12/musicpipeline--best.git",
+    repoUrl: "https://github.com/example/music-piper.git",
     status: "done",
     favorite: false,
     favoriteOrder: null,
@@ -23,15 +23,15 @@ const seedProjects = [
   {
     id: "water-blogger",
     title: "Water Blogger",
-    repoUrl: "https://github.com/Namans12/water-logger.git",
+    repoUrl: "https://github.com/example/water-blogger.git",
     status: "done",
     favorite: false,
     favoriteOrder: null,
   },
   {
-    id: "health-hub",
-    title: "Health Hub",
-    repoUrl: "https://github.com/Namans12/health-hub.git",
+    id: "fitness-log",
+    title: "Fitness Log",
+    repoUrl: "https://github.com/example/fitness-log.git",
     status: "done",
     favorite: false,
     favoriteOrder: null,
@@ -39,7 +39,7 @@ const seedProjects = [
   {
     id: "watcher",
     title: "Watcher",
-    repoUrl: "https://github.com/Namans12/watchlist.git",
+    repoUrl: "https://github.com/example/watcher.git",
     status: "done",
     favorite: false,
     favoriteOrder: null,
@@ -526,7 +526,7 @@ test.describe("Projects UI", () => {
 
     const row = page.locator('.project-manager-row[data-project-id="invoice-dashboard"]');
     await row.getByRole("button", { name: "Edit Invoice Dashboard" }).click();
-    await row.getByLabel("Title").fill("Health Hub");
+    await row.getByLabel("Title").fill("Fitness Log");
     await row.getByRole("button", { name: "Save" }).click();
     await expect(row.getByRole("alert")).toContainText("already exists");
 
