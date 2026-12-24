@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { fetchPublicRepos } from "../api/github";
+import { fetchOwnRepos, fetchPublicRepos, fetchSignedInAccounts } from "../api/github";
 import type { GitHubRepo } from "../api/github";
 import { errorMessage, homepageUrl, repoUrlKey } from "../repoUrl";
 import type { ImportResult, NewProject, Project, ProjectStatus } from "../types";
@@ -17,12 +17,23 @@ const repoCount = (count: number) => `${count} ${count === 1 ? "repo" : "repos"}
 
 export const GitHubImport = ({ currentStatus, projects, onImportProjects, onClose }: GitHubImportProps) => {
   const [username, setUsername] = useState(() => localStorage.getItem("github-username") ?? "");
+  const [accounts, setAccounts] = useState<string[]>([]);
+  const [includePrivate, setIncludePrivate] = useState(false);
   const [repos, setRepos] = useState<GitHubRepo[] | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [filter, setFilter] = useState("");
   const [status, setStatus] = useState<ProjectStatus>(currentStatus);
   const [busy, setBusy] = useState<"finding" | "adding" | null>(null);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    // Without gh there are no accounts to offer, and public repos still work.
+    fetchSignedInAccounts().then(setAccounts, () => setAccounts([]));
+  }, []);
+
+  const name = username.trim().replace(/^@/, "");
+  const signedIn = accounts.some((account) => account.toLowerCase() === name.toLowerCase());
+  const withPrivate = signedIn && includePrivate;
 
   const onBoard = new Set(projects.map((project) => repoUrlKey(project.repoUrl)));
   const isOnBoard = (repo: GitHubRepo) => onBoard.has(repoUrlKey(repo.html_url));
@@ -47,16 +58,20 @@ export const GitHubImport = ({ currentStatus, projects, onImportProjects, onClos
     setSelected(next);
   };
 
+  const clearResults = () => {
+    setRepos(null);
+    setError("");
+  };
+
   const findRepos = async (event: FormEvent) => {
     event.preventDefault();
-    const name = username.trim().replace(/^@/, "");
     setError("");
     setRepos(null);
     setSelected(new Set());
     setFilter("");
     setBusy("finding");
     try {
-      setRepos(await fetchPublicRepos(name));
+      setRepos(await (withPrivate ? fetchOwnRepos(name) : fetchPublicRepos(name)));
       localStorage.setItem("github-username", name);
     } catch (nextError) {
       setError(errorMessage(nextError, "Unable to list those repos."));
@@ -102,7 +117,11 @@ export const GitHubImport = ({ currentStatus, projects, onImportProjects, onClos
             spellCheck={false}
             className="input"
             value={username}
-            onChange={(event) => setUsername(event.target.value)}
+            onChange={(event) => {
+              setUsername(event.target.value);
+              clearResults();
+            }}
+            disabled={busy !== null}
           />
         </label>
         <button type="submit" className="button-confirm" disabled={busy !== null}>
@@ -110,15 +129,55 @@ export const GitHubImport = ({ currentStatus, projects, onImportProjects, onClos
         </button>
       </form>
 
+      {accounts.length ? (
+        <div className="account-bar" id="github-accounts">
+          <span>Your accounts</span>
+          {accounts.map((account) => (
+            <button
+              key={account}
+              type="button"
+              className="button-small"
+              aria-pressed={account.toLowerCase() === name.toLowerCase()}
+              disabled={busy !== null}
+              onClick={() => {
+                setUsername(account);
+                clearResults();
+              }}
+            >
+              {account}
+            </button>
+          ))}
+          {signedIn ? (
+            <label className="check-label">
+              <input
+                id="include-private-repos"
+                type="checkbox"
+                checked={includePrivate}
+                disabled={busy !== null}
+                onChange={(event) => {
+                  setIncludePrivate(event.target.checked);
+                  clearResults();
+                }}
+              />
+              Include private
+            </label>
+          ) : null}
+        </div>
+      ) : null}
+
       {repos ? null : (
         <p className="dialog-empty dialog-empty--fill">
           {busy === "finding"
-            ? "Looking for public repos…"
-            : "Enter a username to list its public repos, then tick the ones you want. No login needed."}
+            ? "Looking for repos…"
+            : withPrivate
+              ? "Private repos are read with the GitHub login on this computer. Anything you add stays in a file on it."
+              : "Enter a username to list its public repos, then tick the ones you want."}
         </p>
       )}
 
-      {repos?.length === 0 ? <p className="dialog-empty dialog-empty--fill">This account has no public repos.</p> : null}
+      {repos?.length === 0 ? (
+        <p className="dialog-empty dialog-empty--fill">This account has no {withPrivate ? "" : "public "}repos.</p>
+      ) : null}
 
       {repos?.length ? (
         <>
@@ -147,7 +206,8 @@ export const GitHubImport = ({ currentStatus, projects, onImportProjects, onClos
           <ul className="dialog-scroll import-list" id="github-repo-list">
             {visibleRepos.map((repo) => {
               const added = isOnBoard(repo);
-              const note = added ? "On your board" : repo.archived ? "Archived" : repo.fork ? "Fork" : "";
+              const kind = repo.archived ? "Archived" : repo.fork ? "Fork" : "";
+              const note = [repo.private ? "Private" : "", added ? "On your board" : kind].filter(Boolean).join(" · ");
               return (
                 <li key={repo.id}>
                   <label className={`import-row${added ? " import-row--added" : ""}`}>

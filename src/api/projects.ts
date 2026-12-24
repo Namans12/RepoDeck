@@ -2,7 +2,7 @@ import type { ImportResult, NewProject, Project, ProjectPatch } from "../types";
 
 const unreachable = "Can't reach the RepoDeck API. Start it with npm start, then try again.";
 
-const request = async <T>(path: string, method = "GET", body?: unknown): Promise<T> => {
+export const request = async <T>(path: string, method = "GET", body?: unknown): Promise<T> => {
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {

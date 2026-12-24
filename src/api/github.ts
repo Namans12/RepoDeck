@@ -1,3 +1,5 @@
+import { request } from "./projects";
+
 export type GitHubRepo = {
   id: number;
   name: string;
@@ -6,6 +8,7 @@ export type GitHubRepo = {
   homepage: string | null;
   fork: boolean;
   archived: boolean;
+  private: boolean;
 };
 
 const pageSize = 100;
@@ -50,3 +53,10 @@ export const fetchPublicRepos = async (username: string): Promise<GitHubRepo[]> 
     }
   }
 };
+
+/** The accounts signed in on this computer. Private repos can be listed for these. */
+export const fetchSignedInAccounts = () => request<string[]>("/github/accounts");
+
+/** Lists everything a signed-in account owns, private repos included. */
+export const fetchOwnRepos = (username: string) =>
+  request<GitHubRepo[]>(`/github/repos?username=${encodeURIComponent(username)}`);

@@ -1,4 +1,4 @@
 node_modules/
 dist/
 test-results/
-server/data/*.tmp
+server/data/

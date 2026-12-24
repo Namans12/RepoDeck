@@ -1,13 +1,14 @@
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { GitHubError, listAccounts, listOwnRepos } from "./github.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+// Kept outside the project, so a board with private repos on it can't be committed.
 const dataFile = process.env.REPODECK_DATA
   ? path.resolve(process.env.REPODECK_DATA)
-  : path.join(__dirname, "data", "projects.json");
+  : path.join(homedir(), ".repodeck", "projects.json");
 const port = Number(process.env.API_PORT ?? 3001);
 const maxTitleLength = 100;
 
@@ -85,7 +86,7 @@ const readProjects = async () => {
 
 // Write to a temporary file first so a crash can't leave a half-written list.
 const writeProjects = async (projects) => {
-  await mkdir(path.dirname(dataFile), { recursive: true });
+  await mkdir(path.dirname(dataFile), { recursive: true, mode: 0o700 });
   const temporaryFile = `${dataFile}.tmp`;
   await writeFile(temporaryFile, `${JSON.stringify(projects, null, 2)}\n`, "utf8");
   await rename(temporaryFile, dataFile);
@@ -314,10 +315,25 @@ const deleteProject = (id) =>
     return { success: true };
   });
 
+// Stops a website from reaching the API by pointing its own address at this computer.
+const isLocalHost = (host = "") => /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
+
 const server = createServer(async (request, response) => {
   try {
-    const { pathname } = new URL(request.url, `http://localhost:${port}`);
+    const { pathname, searchParams } = new URL(request.url, `http://localhost:${port}`);
     const { method } = request;
+
+    if (!isLocalHost(request.headers.host)) {
+      throw new RequestError(403, "RepoDeck only answers on this computer.");
+    }
+    if (pathname === "/api/github/accounts" && method === "GET") {
+      sendJson(response, 200, await listAccounts());
+      return;
+    }
+    if (pathname === "/api/github/repos" && method === "GET") {
+      sendJson(response, 200, await listOwnRepos(searchParams.get("username") ?? ""));
+      return;
+    }
 
     if (pathname === "/api/projects" && method === "GET") {
       sendJson(response, 200, await readProjects());
@@ -344,6 +360,10 @@ const server = createServer(async (request, response) => {
 
     sendText(response, 404, "Route not found.");
   } catch (error) {
+    if (error instanceof GitHubError) {
+      sendText(response, 502, error.message);
+      return;
+    }
     if (!(error instanceof RequestError)) {
       console.error(error);
     }

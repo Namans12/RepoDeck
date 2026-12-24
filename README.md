@@ -16,6 +16,7 @@ A board for keeping track of your repositories. Each repo is a card: mark it as 
 ## Features
 
 - **GitHub import.** Lists any account's public repos and adds the ones you pick in one go. No login needed.
+- **Private repos.** If you use [GitHub's `gh` tool](https://cli.github.com), tick **Include private** to import your own private repos too.
 - **Favorites.** Liked repos move to the front, in the order you liked them.
 - **Live links.** A repo with a live site gets a second icon that opens it. Imports pick the link up from GitHub.
 - **Rename anything.** The pencil on each card changes its title and links.
@@ -39,26 +40,33 @@ npm start
 
 This starts the API and the app together and opens the board in your browser. Press `Ctrl+C` to stop both.
 
-The board comes with my own repos. To start with an empty one, delete `server/data/projects.json`, then add yours from the **+** button.
+Your board starts empty. Add your repos from the **+** button.
+
+To import private repos, sign in once with `gh auth login`. RepoDeck finds the accounts you're signed in to and offers them in the import.
 
 ## How it works
 
 ```mermaid
 flowchart LR
     A["React app"] -->|"fetch"| B["Node API<br/>localhost:3001"]
-    B -->|"read and write"| C["server/data/projects.json"]
+    B -->|"read and write"| C["~/.repodeck/projects.json"]
     A -->|"public repos"| D["GitHub API"]
+    B -->|"your private repos,<br/>with your gh login"| D
 ```
 
 RepoDeck runs entirely on your machine. The API uses only Node's built-in modules and saves to one JSON file, so there's no database or account to set up. The API only accepts connections from your own computer.
 
-The import asks GitHub for public repos directly from your browser. GitHub limits how many lookups you can make per hour without a login, and RepoDeck tells you when to try again if you reach it.
+Your board is saved in your home folder, outside the project, so private repos on it can't be committed by accident.
+
+The import asks GitHub for public repos directly from your browser. For private repos, the API asks `gh` for its login and uses it only for that request. The login is never saved, logged or sent to the browser. GitHub limits how many lookups you can make per hour without a login, and RepoDeck tells you when to try again if you reach it.
 
 | Request | What it does |
 |---|---|
 | `GET /api/projects` | Lists every repo |
 | `POST /api/projects` | Adds a repo |
 | `POST /api/projects/import` | Adds several repos and skips ones already on the board |
+| `GET /api/github/accounts` | Lists the accounts signed in to `gh` |
+| `GET /api/github/repos?username=` | Lists the repos a signed-in account owns, including private ones |
 | `PATCH /api/projects/:id` | Updates a repo |
 | `DELETE /api/projects/:id` | Removes a repo |
 
@@ -89,6 +97,7 @@ To change where things run or are saved, set `API_PORT` (default `3001`) or `REP
 | [`src/api/`](src/api) | Calls to the RepoDeck API and GitHub |
 | [`src/hooks/useProjects.ts`](src/hooks/useProjects.ts) | Loading and saving repos |
 | [`server/server.mjs`](server/server.mjs) | The API |
+| [`server/github.mjs`](server/github.mjs) | Listing private repos through `gh` |
 | [`tests/ui.spec.ts`](tests/ui.spec.ts) | UI tests |
 
 ## Status

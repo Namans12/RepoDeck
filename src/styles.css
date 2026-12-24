@@ -1628,6 +1628,22 @@ body.dark .modal-feedback {
   opacity: 1;
 }
 
+.account-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.92rem;
+}
+
+.account-bar .check-label {
+  margin-left: auto;
+}
+
+.button-small[aria-pressed="true"] {
+  background-color: color-mix(in srgb, var(--manager-main) 22%, var(--manager-bg));
+}
+
 .import-toolbar,
 .manager-toolbar {
   display: flex;
@@ -2225,6 +2241,14 @@ body.dark .confirm-button--ghost {
   .project-manager-list {
     margin-right: -13px;
     padding-right: 5px;
+  }
+
+  .account-bar > span {
+    flex: 1 1 100%;
+  }
+
+  .account-bar .check-label {
+    margin-left: 0;
   }
 
   .manager-row-question {

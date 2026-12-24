@@ -93,6 +93,7 @@ const gitHubRepo = (id: number, name: string, extra: object = {}) => ({
   homepage: "",
   fork: false,
   archived: false,
+  private: false,
   ...extra,
 });
 
@@ -108,7 +109,9 @@ async function openManualForm(page: Page) {
   await page.getByRole("button", { name: "By hand" }).click();
 }
 
-test.beforeEach(async () => {
+test.beforeEach(async ({ page }) => {
+  // Never use the real GitHub login of whoever runs the tests.
+  await page.route("**/api/github/accounts", (route) => route.fulfill({ json: [] }));
   await resetProjects();
 });
 
@@ -453,6 +456,42 @@ test.describe("Projects UI", () => {
 
     await page.locator("#add-project-button").click();
     await expect(page.locator("#github-username-input")).toHaveValue("example");
+  });
+
+  test("private repos are only offered for signed-in accounts", async ({ page }) => {
+    await page.route("**/api/github/accounts", (route) => route.fulfill({ json: ["Example"] }));
+    await page.route("**/api/github/repos?username=*", (route) =>
+      route.fulfill({ json: [gitHubRepo(1, "alpha"), gitHubRepo(2, "hidden", { private: true })] })
+    );
+    await mockGitHub(page, [gitHubRepo(1, "alpha")]);
+    await page.goto("/");
+    await page.locator("#add-project-button").click();
+    const privateOption = page.locator("#include-private-repos");
+    const list = page.locator("#github-repo-list li");
+
+    await page.locator("#github-username-input").fill("someone-else");
+    await expect(privateOption).toHaveCount(0);
+    await page.locator("#github-username-input").fill("example");
+    await expect(privateOption).not.toBeChecked();
+    await page.getByRole("button", { name: "Find repos" }).click();
+    await expect(list).toHaveCount(1);
+
+    await privateOption.check();
+    await expect(list).toHaveCount(0);
+    await page.getByRole("button", { name: "Find repos" }).click();
+    await expect(list).toHaveCount(2);
+    await expect(list.nth(1)).toContainText("Private");
+    await list.nth(1).locator("input").check();
+    await page.locator("#add-selected-repos").click();
+    await expect(page.getByRole("heading", { name: "hidden" })).toBeVisible();
+  });
+
+  test("the API refuses other addresses and accounts that aren't signed in", async ({ request }) => {
+    const otherSite = await request.get("/api/projects", { headers: { Host: "example.com" } });
+    expect(otherSite.status()).toBe(403);
+    const otherAccount = await request.get("/api/github/repos?username=--help");
+    expect(otherAccount.status()).toBe(502);
+    expect(await otherAccount.text()).toContain("isn't signed in");
   });
 
   test("imports every page of a long GitHub account", async ({ page }) => {
